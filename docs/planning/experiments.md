@@ -1,6 +1,6 @@
 # Experiment backlog
 
-**The experiment matrix remains a plan unless evidence is explicitly recorded below.** Stages 2–3 include gameplay tests and a manual browser journey; these do not complete the proposed performance, hardware-controller or pattern experiments.
+**The experiment matrix remains a plan unless evidence is explicitly recorded below.** Stages 2–3 include gameplay tests and a manual browser journey; the Review 3 input comparison is recorded separately below. Performance and hardware-controller checks remain open.
 
 | ID | Question | Controlled test | Acceptance / evidence |
 | --- | --- | --- | --- |
@@ -18,13 +18,23 @@ E08 still requires real hardware; software-only tests cannot establish controlle
 
 ## E10 · Input-pattern comparison {#e10}
 
-**Planned; not run.** Compare a Strategy-style keyboard/controller input interface against direct conditional handling using the same acceptance checks. Record code complexity, testing effort and actual advantages/disadvantages before choosing. This is the approved pattern experiment; no additional patterns are introduced.
+**December 2, 2026 · Review 3.** I compared the current keyboard handler with a test-only Strategy adapter. Both supply the same `read()` and `clear()` interface. Each ran the same five Vitest cases with synthetic keyboard events.
+
+| Implementation | Result | Tradeoff |
+| --- | --- | --- |
+| Direct handler | 5 of 5 passed | Uses direct key checks and keeps the current browser input code short. |
+| Strategy adapter | 5 of 5 passed | Accepts an injected event target and groups controls in a binding table. That makes bindings easier to change, with the same observed keyboard behavior. |
+
+The cases checked WASD and release, arrow aliases and opposing steering inputs, clearing held inputs, P/Esc with repeat suppression, and default behavior for supported and unrelated keys. I kept the direct handler in the game. The alternative lives only in the test file. This experiment used keyboard events and did not test a physical controller.
+
+To reproduce, run `npm test -- src/input.test.js` from `game-app/frontend`. [Review 3 evidence](/planning/integrated-build)
+
 
 ## Current GitHub status
 
 **Checked November 23, 2026.** [PR #4](https://github.com/jasdeepn24/is218-highway-game-research/pull/4) merged gameplay and score integration on November 19 at commit [`083fb3b`](https://github.com/jasdeepn24/is218-highway-game-research/commit/083fb3b45c0b62054029626fe67983a0f535ca4b). The [application workflow](https://github.com/jasdeepn24/is218-highway-game-research/actions/runs/44572370275) and [documentation deployment](https://github.com/jasdeepn24/is218-highway-game-research/actions/runs/44572370880) succeeded on that commit. Application CI covers pytest, Vitest and the Vite build; Ruff, ESLint and Playwright remain planned.
 
-The dated records below retain the actual local results. Their original “Review 2 integration” label preceded the course clarification: Review 2 now requires the SPEC only. No application tests, accessibility checks, phone tests or controller tests were rerun for this documentation update. Accessibility/phone plans are in the [engineering plan](/planning/engineering-plan#accessibility-and-phone-testing-plan); new peer SPEC feedback is [pending](/planning/roadmap#review-2-peer-spec-feedback-and-revisions).
+The dated records below retain the actual local results. Their original “Review 2 integration” label preceded the course clarification: Review 2 now requires the SPEC only. The November 23 update did not rerun application, accessibility, phone, or controller checks. See the [Review 3 results](/planning/integrated-build#verification) for the later test run. Accessibility/phone plans are in the [engineering plan](/planning/engineering-plan#accessibility-and-phone-testing-plan); new peer SPEC feedback is [pending](/planning/roadmap#review-2-peer-spec-feedback-and-revisions).
 
 ## Stage 1 verification {#stage-1-verification}
 

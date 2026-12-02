@@ -1,6 +1,6 @@
 # Flask and SQLite backend
 
-**Stage 1 is committed and verified locally.** Source: [Stage 1 commit `c9f6f44`](https://github.com/jasdeepn24/is218-highway-game-research/commit/c9f6f441150b3898225129a12622f5a4a2824f1b). See the [Stage 1 verification record](/planning/experiments#stage-1-verification) for checked behavior, source fingerprints and test results. The minimum gameplay integration is now verified locally; account maintenance remains planned. See the [Stage 3 record](/planning/experiments#stage-3-verification). The [approved stories](/planning/specification#five-user-stories) govern current requirements.
+**Stage 1 is committed and verified locally.** Source: [Stage 1 commit `c9f6f44`](https://github.com/jasdeepn24/is218-highway-game-research/commit/c9f6f441150b3898225129a12622f5a4a2824f1b). See the [Stage 1 verification record](/planning/experiments#stage-1-verification) for checked behavior, source fingerprints and test results. The [Integrated Build](/planning/integrated-build) records gameplay integration, dashboard results, and account maintenance. The [approved stories](/planning/specification#five-user-stories) govern current requirements.
 
 ## Responsibilities
 
@@ -21,7 +21,7 @@ The [Flask authentication tutorial](https://flask.palletsprojects.com/en/stable/
 
 ## Earlier proposed records and operations
 
-The proposals below are retained as research history. They are not the implemented schema or additional approved scope. Current `users` stores ID, username and password hash; `runs` stores ID, owner ID, start/completion times and score. Display names, preferences, recovery and deletion are not implemented. The approved US5 covers display-name and password changes; preferences, recovery and deletion remain earlier ideas.
+The proposals below are retained as research history. They are not the implemented schema or additional approved scope. See [Privacy and cookies](#privacy-and-cookies) for the fields stored in the Integrated Build.
 
 Users: internal ID, unique login identifier, password hash, display name, creation time. Runs: ID, owner ID, score, duration, mode, timestamp, rules version, and a unique submission ID. Preferences: owner ID, audio level, and graphics settings.
 
@@ -31,7 +31,7 @@ Never trust a submitted user ID to select the score owner. Never store plain pas
 
 ## Current API and integration
 
-Source inspection confirms registration, login/logout, a protected dashboard, CSRF tokens, and start/list/read/complete run endpoints. The dashboard shows an empty state and a run list; totals and account-maintenance routes are absent. See the verification record for test coverage rather than treating source presence as complete story acceptance.
+Source inspection confirms registration, login/logout, a protected dashboard, CSRF tokens, and start/list/read/complete run endpoints. The dashboard shows an empty state, completed run totals, best score, and recent results. Account settings support display-name and password changes. See the verification record for test coverage rather than treating source presence as complete story acceptance.
 
 The API issues a server-owned run ID and accepts one completion with integer score,
 active `elapsed_seconds`, and `reason` (`collision` or `finished`). Active duration
@@ -60,15 +60,15 @@ plausible fabricated score after waiting; these checks do not prove honest drivi
 See the [Stage 3 verification record](/planning/experiments#stage-3-verification)
 and local `game-app/README.md` for exact commands, tests, and limitations.
 
-Local logout clears the browser session; the current signed-cookie approach does not centrally revoke a copied session cookie. US5 still needs a documented password-change/session-invalidation flow. Score plausibility checks cannot prove honest gameplay.
+Local logout clears the browser session; the current signed-cookie approach does not centrally revoke a copied session cookie. A successful password change increments the account’s session version, invalidating its prior sessions.
 
 The committed [Stage 1 README](https://github.com/jasdeepn24/is218-highway-game-research/blob/c9f6f441150b3898225129a12622f5a4a2824f1b/game-app/README.md) contains local setup and API details. Public backend hosting remains open; the complete game is initially intended to run locally.
 
 ## Privacy and cookies
 
-**Current data:** SQLite stores user ID, username and password hash, plus each run's ID, owner ID, start time, completion time and score. Unfinished runs have no completion time or score. The app does not request email, real name or location. Display names/preferences are not stored yet. Use synthetic accounts for class testing and avoid personal details in usernames.
+**Current data:** SQLite stores user ID, username, display name, password hash, and session version, plus each run's ID, owner ID, start time, completion time and score. Unfinished runs have no completion time or score. The app does not request email, real name or location. Use synthetic accounts for class testing and avoid personal details in usernames.
 
-**Login cookie:** Flask uses a signed session cookie for login and CSRF/session state, not advertising. Signing protects against tampering; it does not encrypt the contents. Passwords and score history are not stored in it. The current configuration uses `HttpOnly`, `SameSite=Lax` and a two-hour lifetime that can refresh with activity. `Secure` is enabled when `HIGHWAY_HTTPS=1`; public deployment would need HTTPS and this setting. See [Flask's cookie-security guidance](https://flask.palletsprojects.com/en/stable/web-security/). Signing out clears the browser session, but does not centrally revoke a copied cookie. Password-change/session invalidation remains planned.
+**Login cookie:** Flask uses a signed session cookie for login and CSRF/session state, not advertising. Signing protects against tampering; it does not encrypt the contents. Passwords and score history are not stored in it. The current configuration uses `HttpOnly`, `SameSite=Lax` and a two-hour lifetime that can refresh with activity. `Secure` is enabled when `HIGHWAY_HTTPS=1`; public deployment would need HTTPS and this setting. See [Flask's cookie-security guidance](https://flask.palletsprojects.com/en/stable/web-security/). Signing out clears the browser session, but does not centrally revoke a copied cookie. A password change revokes prior sessions for that account.
 
 **Access protection:** Flask requires sign-in for the game, results and run API, derives ownership from the session, validates submissions, uses parameterized SQL and CSRF protection, and hashes passwords. SQLite and secrets stay out of Git and the public documentation site. These measures are not a security audit or a guarantee against cheating.
 

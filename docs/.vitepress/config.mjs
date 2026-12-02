@@ -8,6 +8,7 @@ export default defineConfig({
     nav: [
       { text: 'Research', link: '/research/overview' },
       { text: 'Engineering plan', link: '/planning/engineering-plan' },
+      { text: 'Integrated Build', link: '/planning/integrated-build' },
       { text: 'Experiments', link: '/planning/experiments' },
       { text: 'Sources', link: '/research/sources' }
     ],
@@ -28,6 +29,7 @@ export default defineConfig({
         { text: 'Roadmap', link: '/planning/roadmap' },
         { text: 'Game specification', link: '/planning/specification' },
         { text: 'Accounts & saved scores', link: '/planning/accounts' },
+        { text: 'Integrated Build', link: '/planning/integrated-build' },
         { text: 'Experiment backlog', link: '/planning/experiments' },
         { text: 'Decision log', link: '/planning/decisions' }
       ]},

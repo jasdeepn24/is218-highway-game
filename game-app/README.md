@@ -1,4 +1,4 @@
-# Highway Game — integrated Review 2 slice
+# Highway Game — Integrated Build
 
 Flask serves authentication, private results, the built Three.js game, and the JSON
 API from one origin. Vite builds the frontend; no separate frontend server or CORS
@@ -34,7 +34,7 @@ After frontend edits, rerun `npm run build` and reload `/play/`.
 2. Select **Play highway game**, then **Start driving**. W/Up accelerates,
    S/Down brakes, A/D or Left/Right steers. P/Escape or Pause pauses/resumes.
    Leaving the browser automatically pauses and clears held input.
-3. Cover distance and avoid orange traffic for 20 active seconds, or hit traffic
+3. Cover distance and avoid moving traffic for 20 active seconds, or hit traffic
    to end early. The game automatically submits the result and displays
    **Saved to your account. Score: …** only after server confirmation.
 4. Open **My results / Sign out**. Check the result, sign out, then sign in again:
@@ -119,12 +119,11 @@ The 38 original backend test cases remain, with helpers/boundary expectations
 updated for the new submission contract (800 maximum rather than 2000). Additional
 integration checks cover early collisions, paused runs, invalid timing/reasons,
 replay tickets, protected build routes, duplicate recovery, and account changes.
-The six original gameplay tests remain unchanged. Tests use temporary databases;
+Frontend tests cover gameplay, traffic spacing, save retries, and the input comparison. Backend tests use temporary databases;
 manual Chromium verification also uses an isolated temporary database.
 
-Vite emits the existing >500 kB Three.js chunk warning (about 134 kB gzipped).
-The build succeeds. No graphics, audio, controller support, or physics upgrades
-are included; Xbox/PlayStation support remains a future hardware-tested requirement.
+Vite emits the existing >500 kB Three.js chunk warning (about 139 kB gzipped).
+The build succeeds. Bluetooth controller support and hardware testing remain future work.
 
 ### Certificate issue investigated
 
