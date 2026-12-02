@@ -7,13 +7,13 @@ from datetime import timedelta
 from pathlib import Path
 from uuid import uuid4
 
-from flask import Flask, abort, jsonify, redirect, render_template, request, session, url_for, send_from_directory
+from flask import Flask, abort, flash, jsonify, redirect, render_template, request, session, url_for, send_from_directory
 from flask_login import LoginManager, UserMixin, current_user, login_required, login_user, logout_user
 from flask_wtf import FlaskForm, CSRFProtect
 from flask_wtf.csrf import CSRFError, generate_csrf
 from werkzeug.security import check_password_hash, generate_password_hash
 from wtforms import PasswordField, StringField
-from wtforms.validators import Length, Regexp
+from wtforms.validators import InputRequired, Length, Regexp
 
 from .db import close_db, get_db, init_db
 
@@ -24,10 +24,22 @@ class Credentials(FlaskForm):
     password = PasswordField('Password', validators=[Length(min=12, max=128)])
 
 
+class DisplayNameForm(FlaskForm):
+    display_name = StringField('Display name', filters=[lambda s: s.strip() if s else s],
+                               validators=[InputRequired(), Length(min=1, max=40)])
+
+
+class ChangePasswordForm(FlaskForm):
+    current_password = PasswordField('Current password', validators=[Length(min=12, max=128)])
+    new_password = PasswordField('New password', validators=[Length(min=12, max=128)])
+
+
 class User(UserMixin):
     def __init__(self, row):
         self.id = row['id']
         self.username = row['username']
+        self.display_name = row['display_name'] or self.username
+        self.session_version = row['session_version']
 
 
 def create_app(test_config=None):
@@ -63,7 +75,10 @@ def create_app(test_config=None):
     @login.user_loader
     def load_user(user_id):
         row = get_db().execute('SELECT * FROM users WHERE id = ?', (user_id,)).fetchone()
-        return User(row) if row else None
+        if row is None or session.get('session_version') != row['session_version']:
+            session.clear()
+            return None
+        return User(row)
 
     @login.unauthorized_handler
     def unauthorized():
@@ -129,6 +144,7 @@ def create_app(test_config=None):
             if row and check_password_hash(row['password_hash'], form.password.data):
                 session.clear()
                 login_user(User(row), remember=False)
+                session['session_version'] = row['session_version']
                 session.permanent = True
                 return redirect(url_for('dashboard'))
             error = 'Invalid username or password.'
@@ -144,8 +160,67 @@ def create_app(test_config=None):
     @app.get('/dashboard')
     @login_required
     def dashboard():
-        runs = get_db().execute('SELECT * FROM runs WHERE user_id = ? AND completed_at IS NOT NULL ORDER BY completed_at DESC', (current_user.id,)).fetchall()
-        return render_template('dashboard.html', runs=runs)
+        runs = get_db().execute(
+            """SELECT id, score, datetime(completed_at, 'unixepoch') AS saved_at
+               FROM runs WHERE user_id = ? AND completed_at IS NOT NULL
+               ORDER BY completed_at DESC, id DESC""",
+            (current_user.id,),
+        ).fetchall()
+        return render_template(
+            'dashboard.html',
+            total_runs=len(runs),
+            best_score=max((run['score'] for run in runs), default=None),
+            recent_runs=runs[:10],
+            earlier_runs=runs[10:],
+        )
+
+    @app.route('/account', methods=['GET', 'POST'])
+    @login_required
+    def account():
+        action = request.form.get('action')
+        name_form = DisplayNameForm(
+            formdata=request.form if action == 'display_name' else None,
+            display_name=current_user.display_name,
+        )
+        password_form = ChangePasswordForm(
+            formdata=request.form if action == 'password' else None,
+        )
+        if action == 'display_name' and name_form.validate():
+            with get_db() as db:
+                updated = db.execute(
+                    'UPDATE users SET display_name = ? WHERE id = ? AND session_version = ?',
+                    (name_form.display_name.data, current_user.id, current_user.session_version),
+                ).rowcount
+            if not updated:
+                session.clear()
+                return redirect(url_for('login_view'))
+            flash('Display name updated.')
+            return redirect(url_for('account'))
+        if action == 'password' and password_form.validate():
+            db = get_db()
+            row = db.execute(
+                'SELECT password_hash FROM users WHERE id = ? AND session_version = ?',
+                (current_user.id, current_user.session_version),
+            ).fetchone()
+            if row is None:
+                session.clear()
+                return redirect(url_for('login_view'))
+            if check_password_hash(row['password_hash'], password_form.current_password.data):
+                new_hash = generate_password_hash(password_form.new_password.data)
+                with db:
+                    updated = db.execute(
+                        """UPDATE users SET password_hash = ?, session_version = session_version + 1
+                           WHERE id = ? AND session_version = ?""",
+                        (new_hash, current_user.id, current_user.session_version),
+                    ).rowcount
+                logout_user()
+                session.clear()
+                if updated:
+                    flash('Password updated. Sign in again with your new password.')
+                return redirect(url_for('login_view'))
+            password_form.current_password.errors.append('Current password is incorrect.')
+        status = 400 if request.method == 'POST' else 200
+        return render_template('account.html', name_form=name_form, password_form=password_form), status
 
     @app.get('/api/csrf')
     @login_required

@@ -6,13 +6,13 @@
 
 **Register → sign in → play a 20-second highway game → save score → view private results.** A collision may end the run early. Saving happens automatically after a valid completion; the game confirms success or shows an unsaved error. Sign-out closes the journey and is still part of US1.
 
-The main workflow uses US1–US3 and the private results list from US4. Dashboard totals and US5 account maintenance are later work; the five stories and acceptance criteria below remain unchanged. Keyboard gameplay and the saved-results journey have recorded implementation evidence. Controller support, mobile touch controls, and the full accessibility testing plan remain planned, not verified.
+The main workflow uses US1–US3 and the private results list from US4. The [Integrated Build](/planning/integrated-build) also records dashboard totals and US5 account maintenance, including password changes. Controller support, mobile touch controls, and the full accessibility testing plan remain planned, not verified.
 
 **Review 2 is the project plan/SPEC only, due November 26, 2026 at 2:30 PM ET.** Review 3 Integrated Build is November 30. Existing implementation is supporting evidence, not a requirement to finish the application for Review 2. See the [roadmap](/planning/roadmap#mapping-stages-to-course-reviews).
 
 ## First version
 
-See the approved [first driving slice and project boundaries](/planning/engineering-plan#_1-project-goal-and-scope). Controller support remains required and separately subject to real-hardware testing. The keyboard game and minimum account-to-saved-run journey are now verified locally; see the [Stage 3 results](/planning/experiments#stage-3-verification). This does not complete future controller, full dashboard, or account-maintenance requirements.
+See the approved [first driving slice and project boundaries](/planning/engineering-plan#_1-project-goal-and-scope). Controller support remains required and separately subject to real-hardware testing. The keyboard game and minimum account-to-saved-run journey are now verified locally; see the [Stage 3 results](/planning/experiments#stage-3-verification). The [Review 3 verification](/planning/integrated-build#verification) covers the dashboard and account maintenance.
 
 ## Five user stories
 
@@ -24,11 +24,11 @@ See the approved [first driving slice and project boundaries](/planning/engineer
 | US4 — Medium | As a player, I want a private dashboard so I can review my scores. | An empty account shows an empty state; saved scores and totals appear correctly; other users cannot access my results. |
 | US5 — Medium | As a player, I want to update my display name and password. | Valid updates work; incorrect current passwords are rejected; password changes invalidate old credentials and sessions according to the documented flow. |
 
-These criteria define required behavior, not completed results. For US5, the password-change/session-invalidation flow must still be documented and implemented.
+See the [Review 3 workflow and verification](/planning/integrated-build) for implementation evidence.
 
 ## Earlier detailed checks
 
-The following Review 1 wording and US1–US5 heading anchors are retained for reference and existing links. The approved table above governs scope and acceptance; these examples are not additional stories or completion claims. US2’s controller checks remain planned hardware checks after the keyboard-first implementation. The remaining US4 and US5 work belongs to the build backlog; Review 2 documents the plan and Review 3 is the [Integrated Build checkpoint](/planning/roadmap#mapping-stages-to-course-reviews).
+The following Review 1 wording and US1–US5 heading anchors are retained for reference and existing links. The approved table above governs scope and acceptance; these examples are not additional stories or completion claims. US2’s controller checks remain planned hardware checks after the keyboard-first implementation. Review 2 documents the plan. Review 3 records the [Integrated Build](/planning/integrated-build).
 
 ### US1 — Account registration, login, and logout
 
