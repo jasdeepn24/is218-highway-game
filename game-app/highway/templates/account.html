@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% block content %}
+<h1>Account settings</h1>
+<p>Signed in as {{ current_user.username }}</p>
+
+<h2>Display name</h2>
+<form method="post">
+  {{ name_form.csrf_token(id='display_name_csrf') }}
+  <input type="hidden" name="action" value="display_name">
+  <p>{{ name_form.display_name.label }} {{ name_form.display_name(autocomplete='nickname', required=true, maxlength=40) }}</p>
+  {% for error in name_form.display_name.errors %}<p role="alert">{{ error }}</p>{% endfor %}
+  <button>Save display name</button>
+</form>
+
+<h2>Password</h2>
+<p>Use 12–128 characters. Changing your password signs you out everywhere.</p>
+<form method="post">
+  {{ password_form.csrf_token(id='password_csrf') }}
+  <input type="hidden" name="action" value="password">
+  <p>{{ password_form.current_password.label }} {{ password_form.current_password(autocomplete='current-password', required=true) }}</p>
+  {% for error in password_form.current_password.errors %}<p role="alert">{{ error }}</p>{% endfor %}
+  <p>{{ password_form.new_password.label }} {{ password_form.new_password(autocomplete='new-password', required=true, minlength=12, maxlength=128) }}</p>
+  {% for error in password_form.new_password.errors %}<p role="alert">{{ error }}</p>{% endfor %}
+  <button>Change password</button>
+</form>
+{% endblock %}

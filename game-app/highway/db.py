@@ -5,7 +5,9 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY,
     username TEXT NOT NULL UNIQUE COLLATE NOCASE,
-    password_hash TEXT NOT NULL
+    password_hash TEXT NOT NULL,
+    display_name TEXT,
+    session_version INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS runs (
     id TEXT PRIMARY KEY,
@@ -38,4 +40,11 @@ def close_db(error=None):
 def init_db():
     db = get_db()
     db.executescript(SCHEMA)
-    db.commit()
+    # Serialize the column check and changes if multiple processes start together.
+    with db:
+        db.execute('BEGIN IMMEDIATE')
+        columns = {column['name'] for column in db.execute('PRAGMA table_info(users)')}
+        if 'display_name' not in columns:
+            db.execute('ALTER TABLE users ADD COLUMN display_name TEXT')
+        if 'session_version' not in columns:
+            db.execute('ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0')

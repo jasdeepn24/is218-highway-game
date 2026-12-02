@@ -1,11 +1,15 @@
 import re
+from contextlib import closing
+from datetime import timedelta
 import sqlite3
 import pytest
-from werkzeug.security import check_password_hash
+from itsdangerous import TimestampSigner
+from werkzeug.security import check_password_hash, generate_password_hash
 from highway import create_app
 from highway.db import get_db
 
 PASSWORD = 'a strong password 123'
+NEW_PASSWORD = 'a different password 456'
 
 
 @pytest.fixture
@@ -28,6 +32,14 @@ def register(client, username='alice', password=PASSWORD):
 
 def login(client, username='alice', password=PASSWORD):
     return client.post('/login', data={'username': username, 'password': password, 'csrf_token': token(client)})
+
+
+def update_account(client, action, **fields):
+    return client.post('/account', data={
+        'action': action,
+        'csrf_token': token(client, '/account'),
+        **fields,
+    })
 
 
 def headers(client):
@@ -96,7 +108,7 @@ def test_logout(player):
     assert player.get('/dashboard').status_code == 302
 
 
-@pytest.mark.parametrize('path', ['/register', '/login', '/logout', '/api/runs', '/api/runs/test/complete'])
+@pytest.mark.parametrize('path', ['/register', '/login', '/logout', '/account', '/api/runs', '/api/runs/test/complete'])
 def test_csrf_required(client, path):
     assert client.post(path).status_code == 400
     assert client.post(path, headers={'X-CSRFToken': 'invalid'}).status_code == 400
@@ -109,6 +121,10 @@ def test_unauthorized_requests(client):
     for path in ['/api/runs', '/api/runs/unknown/complete']:
         assert client.post(path, headers={'X-CSRFToken': csrf}).status_code == 401
     assert client.get('/dashboard').status_code == 302
+    assert client.get('/account').status_code == 302
+    assert client.post('/account', data={
+        'action': 'display_name', 'display_name': 'Anonymous', 'csrf_token': csrf,
+    }).status_code == 302
 
 
 def test_persistence_and_non_destructive_init(app, player):
@@ -133,7 +149,14 @@ def test_ownership(app, player):
     assert complete(other, run_id).status_code == 404
     assert complete(player, run_id).status_code == 200
     assert other.get('/api/runs').json == {'runs': []}
-    assert run_id not in other.get('/dashboard').text
+    dashboard = other.get('/dashboard').text
+    assert run_id not in dashboard
+    assert '<dt>Total runs</dt><dd>0</dd>' in dashboard
+    assert '<dt>Best score</dt><dd>—</dd>' in dashboard
+    assert 'No completed runs yet.' in dashboard
+    assert update_account(other, 'display_name', display_name='Bobby', user_id=1).status_code == 302
+    assert 'Bobby’s results' in other.get('/dashboard').text
+    assert 'alice’s results' in player.get('/dashboard').text
     for method in ['patch', 'put', 'delete']:
         assert getattr(other, method)(f'/api/runs/{run_id}', headers=headers(other)).status_code == 405
 
@@ -146,6 +169,10 @@ def test_duplicate_start_and_completion(app, player):
     assert complete(player, run_id, {'score': 456}).status_code == 409
     assert player.get(f'/api/runs/{run_id}').json['score'] == 123
     assert len(player.get('/api/runs').json['runs']) == 1
+    dashboard = player.get('/dashboard').text
+    assert '<dt>Total runs</dt><dd>1</dd>' in dashboard
+    assert '<dt>Best score</dt><dd>123</dd>' in dashboard
+    assert dashboard.count(run_id) == 1
     assert start(player) != run_id
 
 
@@ -287,3 +314,124 @@ def test_game_routes_require_login_and_serve_build(tmp_path):
     assert client.get('/play/assets/../index.html').status_code == 404
     (build / 'index.html').unlink()
     assert client.get('/play/').status_code == 503
+
+
+def test_dashboard_orders_results_and_counts_all_completed_runs(app, player):
+    pending = start(player)
+    with app.app_context(), get_db() as db:
+        user_id = db.execute('SELECT id FROM users WHERE username = ?', ('alice',)).fetchone()['id']
+        db.executemany(
+            'INSERT INTO runs (id, user_id, started_at, completed_at, score) VALUES (?, ?, 0, ?, ?)',
+            [(f'result-{index:02}', user_id, index, 500 - index) for index in range(1, 12)],
+        )
+
+    dashboard = player.get('/dashboard').text
+    assert '<dt>Total runs</dt><dd>11</dd>' in dashboard
+    assert '<dt>Best score</dt><dd>499</dd>' in dashboard
+    recent, earlier = dashboard.split('<summary>Earlier results</summary>')
+    assert recent.index('result-11') < recent.index('result-02')
+    assert 'result-01' not in recent and 'result-01' in earlier
+    assert pending not in dashboard
+
+
+def test_display_name_update_persists_and_escapes_html(player):
+    assert update_account(player, 'display_name', display_name='  ').status_code == 400
+    assert update_account(player, 'display_name', display_name='x' * 41).status_code == 400
+    assert update_account(player, 'display_name').status_code == 400
+    assert update_account(player, 'display_name', display_name='  Driver <One>  ').status_code == 302
+    assert player.post('/logout', headers=headers(player)).status_code == 302
+    assert login(player).status_code == 302
+    assert 'Driver &lt;One&gt;’s results' in player.get('/dashboard').text
+    assert 'Signed in as alice' in player.get('/account').text
+
+
+def test_wrong_current_password_preserves_password_and_sessions(app, player):
+    second = app.test_client()
+    assert login(second).status_code == 302
+    response = update_account(player, 'password', current_password='incorrect password', new_password=NEW_PASSWORD)
+    assert response.status_code == 400
+    assert 'Current password is incorrect.' in response.text
+    assert player.get('/api/runs').status_code == 200
+    assert second.get('/api/runs').status_code == 200
+    assert login(app.test_client(), password=NEW_PASSWORD).status_code == 400
+    assert login(app.test_client()).status_code == 302
+
+
+def test_password_change_revokes_all_old_sessions_and_keeps_results(app, player):
+    run_id = start(player)
+    age(app, run_id)
+    assert complete(player, run_id).status_code == 200
+    assert update_account(player, 'display_name', display_name='Night Driver').status_code == 302
+
+    second = app.test_client()
+    assert login(second).status_code == 302
+    other = app.test_client()
+    assert register(other, 'bobby').status_code == 302
+    assert login(other, 'bobby').status_code == 302
+    old_session = app.test_client()
+    cookie_name = app.config['SESSION_COOKIE_NAME']
+    old_session.set_cookie(cookie_name, player.get_cookie(cookie_name).value)
+
+    response = update_account(player, 'password', current_password=PASSWORD, new_password=NEW_PASSWORD)
+    assert response.status_code == 302
+    assert response.location == '/login'
+    assert 'Password updated.' in player.get(response.location).text
+    assert player.get('/api/runs').status_code == 401
+    assert second.get('/dashboard').location == '/login'
+    assert old_session.get(f'/api/runs/{run_id}').status_code == 401
+    assert other.get('/api/runs').status_code == 200
+    assert login(player).status_code == 400
+    assert login(player, password=NEW_PASSWORD).status_code == 302
+    dashboard = player.get('/dashboard').text
+    assert 'Night Driver’s results' in dashboard
+    assert run_id in dashboard
+    assert '<dt>Best score</dt><dd>123</dd>' in dashboard
+
+
+def test_expired_session_requires_login_again(app, player, monkeypatch):
+    issued_at = TimestampSigner(b'test').get_timestamp()
+    lifetime = app.config['PERMANENT_SESSION_LIFETIME']
+    assert lifetime == timedelta(hours=2)
+    monkeypatch.setattr(TimestampSigner, 'get_timestamp', lambda self: issued_at + int(lifetime.total_seconds()) + 1)
+
+    assert player.get('/api/runs').status_code == 401
+    assert player.get('/account').location == '/login'
+    assert login(player).status_code == 302
+    assert player.get('/api/runs').status_code == 200
+
+
+def test_migration_preserves_legacy_accounts_scores_and_later_updates(tmp_path):
+    database = tmp_path / 'legacy.sqlite3'
+    with closing(sqlite3.connect(database)) as db, db:
+        db.executescript("""
+            CREATE TABLE users (
+                id INTEGER PRIMARY KEY,
+                username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                password_hash TEXT NOT NULL
+            );
+            CREATE TABLE runs (
+                id TEXT PRIMARY KEY,
+                user_id INTEGER NOT NULL REFERENCES users(id),
+                started_at REAL NOT NULL,
+                completed_at REAL,
+                score INTEGER CHECK(score BETWEEN 0 AND 2000),
+                CHECK ((completed_at IS NULL AND score IS NULL) OR
+                       (completed_at IS NOT NULL AND score IS NOT NULL))
+            );
+        """)
+        db.execute('INSERT INTO users VALUES (?, ?, ?)', (42, 'alice', generate_password_hash(PASSWORD)))
+        db.execute('INSERT INTO runs VALUES (?, ?, ?, ?, ?)', ('old-run', 42, 0, 20, 1600))
+
+    config = {'TESTING': True, 'SECRET_KEY': 'test-only-secret', 'DATABASE': str(database)}
+    client = create_app(config).test_client()
+    assert login(client).status_code == 302
+    assert 'alice’s results' in client.get('/dashboard').text
+    assert update_account(client, 'display_name', display_name='Veteran').status_code == 302
+    assert update_account(client, 'password', current_password=PASSWORD, new_password=NEW_PASSWORD).status_code == 302
+
+    restarted = create_app(config).test_client()
+    assert login(restarted, password=NEW_PASSWORD).status_code == 302
+    dashboard = restarted.get('/dashboard').text
+    assert 'Veteran’s results' in dashboard
+    assert 'old-run' in dashboard
+    assert '<dt>Best score</dt><dd>1600</dd>' in dashboard

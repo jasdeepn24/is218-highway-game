@@ -1,3 +1,28 @@
-{% extends 'base.html' %}{% block content %}<h1>{{ current_user.username }}’s results</h1>
-<p><a href="{{ url_for('play') }}">Play highway game</a></p>
-<ul>{% for run in runs %}<li>Score: {{ run.score }} · Run {{ run.id }}</li>{% else %}<li>No completed runs yet.</li>{% endfor %}</ul>{% endblock %}
+{% extends 'base.html' %}
+{% macro results(runs) %}
+<ul>
+{% for run in runs %}
+  <li>Score: {{ run.score }} · {{ run.saved_at }} UTC · Run {{ run.id }}</li>
+{% endfor %}
+</ul>
+{% endmacro %}
+{% block content %}
+<h1>{{ current_user.display_name }}’s results</h1>
+<p><a href="{{ url_for('play') }}">Play highway game</a> · <a href="{{ url_for('account') }}">Account settings</a></p>
+<dl>
+  <dt>Total runs</dt><dd>{{ total_runs }}</dd>
+  <dt>Best score</dt><dd>{{ best_score if best_score is not none else '—' }}</dd>
+</dl>
+<h2>Recent results</h2>
+{% if recent_runs %}
+  {{ results(recent_runs) }}
+  {% if earlier_runs %}
+    <details>
+      <summary>Earlier results</summary>
+      {{ results(earlier_runs) }}
+    </details>
+  {% endif %}
+{% else %}
+  <p>No completed runs yet. Play a run to see your first score here.</p>
+{% endif %}
+{% endblock %}

@@ -40,7 +40,10 @@ After frontend edits, rerun `npm run build` and reload `/play/`.
 4. Open **My results / Sign out**. Check the result, sign out, then sign in again:
    the same result must remain. Restarting Flask with the same database also
    preserves it. A second account should see only its own results.
-5. Replay for a new run. Pause partway through and confirm the timer/score stop;
+5. In **Account settings**, change your display name or verify a password change.
+   The password change requires your current password and signs out every session
+   for your account. Sign in again with the new password to see your saved results.
+6. Replay for a new run. Pause partway through and confirm the timer/score stop;
    resume and finish within five minutes of starting.
 
 If saving fails, the game says **Not saved** and offers **Retry saving**. Retry
@@ -53,7 +56,8 @@ Starting another run requires confirmation before discarding an unsaved result.
 
 SQLite lives in `game-app/instance/highway.sqlite3`. Startup and optional
 `python -m flask --app highway init-db` create missing tables without dropping data.
-No schema migration is required for Stage 3; existing accounts and scores remain.
+Startup adds the display-name and session-version columns to existing databases
+without changing accounts or scores. Existing users sign in again after the update.
 
 Werkzeug hashes passwords with salted scrypt. Flask-Login protects gameplay and
 results; CSRF protects all writes, including logout. Ownership comes from the
@@ -65,7 +69,7 @@ and `frontend/dist` are ignored by Git.
 For HTTPS deployment, set `HIGHWAY_SECRET_KEY` in the environment/secret manager
 and `HIGHWAY_HTTPS=1` for Secure cookies. `.env` files are not loaded automatically.
 The Flask development server is local-only. Rate limiting, password recovery,
-central session revocation and account maintenance remain outside this slice.
+and revocation of copied cookies after ordinary sign-out remain outside this slice.
 
 ## Run API and timing
 
