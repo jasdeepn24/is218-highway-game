@@ -1,7 +1,9 @@
 <!doctype html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Highway / 20 second run</title></head>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Highway Racing / 60-Second Challenge</title></head>
 <body><canvas id="scene" aria-label="Three-lane highway driving game"></canvas>
-<header><div class="brand"><strong>HIGHWAY</strong><small>20 SECOND RUN</small></div><div class="stats"><span>TIME (SEC) <b id="time">20.0</b></span><span>SCORE <b id="score">0</b></span><span>KM/H <b id="speed">0</b></span></div><button id="pause" disabled>Pause</button></header>
-<section id="panel" aria-live="polite"><h1 id="title">Find your lane.</h1><p id="message">Drive for 20 seconds. Avoid traffic and cover as much distance as you can.</p><button id="action">Start driving</button><p id="save-status" role="status"></p><button id="retry" hidden>Retry saving</button><p><a href="/dashboard">My results / Sign out</a> · <a href="/login" target="_blank" rel="noopener">Sign in</a></p></section>
+<header><div class="brand"><strong>HIGHWAY RACING</strong><small>60-SECOND CHALLENGE</small></div><div class="stats"><span>TIME (SEC) <b id="time">60.0</b></span><span>SCORE <b id="score">0</b></span><span>KM/H <b id="speed">0</b></span></div><button id="pause" disabled>Pause</button></header>
+<section id="panel" aria-live="polite"><h1 id="title">Find your lane.</h1><p id="message">Drive for 60 seconds. Avoid traffic and cover as much distance as you can.</p><p id="traffic-choice"><label for="traffic">Traffic </label><select id="traffic"><option value="light">Light</option><option value="medium" selected>Medium</option><option value="heavy">Heavy</option></select></p><button id="action">Start driving</button><span id="pause-actions" hidden>
+<button id="restart">Restart Run</button> <button id="exit">Exit to Dashboard</button>
+</span><p id="save-status" role="status"></p><button id="retry" hidden>Retry saving</button><p id="dashboard-nav"><a href="/dashboard">My results</a></p><p id="signin-nav" hidden><a href="/login" target="_blank" rel="noopener">Sign in</a></p></section>
 <footer><p><span><kbd>W / ↑</kbd> Accelerate</span> <span><kbd>S / ↓</kbd> Brake</span> <span><kbd>A D / ← →</kbd> Steer</span> <span><kbd>P / Esc</kbd> Pause</span></p><small>Keyboard driving · Completed runs save to your account.</small></footer>
 <script type="module" src="/src/main.js"></script></body></html>

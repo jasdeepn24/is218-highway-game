@@ -1,8 +1,21 @@
-{% extends 'base.html' %}{% block content %}<h1>{{ title }}</h1>
-{% if error %}<p role="alert">{{ error }}</p>{% endif %}
-<form method="post">{{ form.hidden_tag() }}
-<p>{{ form.username.label }} {{ form.username(autocomplete='username', required=true) }}</p>
-<p>{{ form.password.label }} {{ form.password(autocomplete='new-password' if title == 'Register' else 'current-password', required=true) }}</p>
-<p>Username: 3–32 letters, digits, or underscores. Password: 12–128 characters.</p>
-{% for field in form %}{% for error in field.errors %}<p role="alert">{{ field.label.text }}: {{ error }}</p>{% endfor %}{% endfor %}
-<button>{{ title }}</button></form>{% endblock %}
+{% extends 'base.html' %}
+{% from 'fields.html' import render %}
+{% block title %}{{ title }} · Highway Racing{% endblock %}
+{% block content %}
+{% set registering = title == 'Register' %}
+<section class="card auth">
+  <h1>{{ title }}</h1>
+  {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+  <form class="form-stack" method="post">
+    {{ form.hidden_tag() }}
+    {{ render(form.username, '3–32 letters, digits, or underscores.' if registering else none, autocomplete='username') }}
+    {{ render(form.password, '12–128 characters.' if registering else none, autocomplete='new-password' if registering else 'current-password') }}
+    <button class="button">{{ title }}</button>
+  </form>
+  {% if registering %}
+  <p class="auth-switch">Already registered? <a href="{{ url_for('login_view') }}">Sign in</a></p>
+  {% else %}
+  <p class="auth-switch">New to Highway Racing? <a href="{{ url_for('register') }}">Register</a></p>
+  {% endif %}
+</section>
+{% endblock %}

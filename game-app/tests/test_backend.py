@@ -50,7 +50,7 @@ def start(client):
     return client.post('/api/runs', headers=headers(client)).json['id']
 
 
-def age(app, run_id, seconds=21):
+def age(app, run_id, seconds=61):
     with app.app_context():
         db = get_db()
         db.execute('UPDATE runs SET started_at = started_at - ? WHERE id = ?', (seconds, run_id))
@@ -58,7 +58,7 @@ def age(app, run_id, seconds=21):
 
 
 def complete(client, run_id, data=None):
-    payload = {'score': 123, 'elapsed_seconds': 20, 'reason': 'finished'}
+    payload = {'score': 123, 'elapsed_seconds': 60, 'reason': 'finished'}
     if data is not None:
         payload = {**payload, **data} if isinstance(data, dict) and 'score' in data else data
     return client.post(f'/api/runs/{run_id}/complete', json=payload, headers=headers(client))
@@ -136,7 +136,8 @@ def test_persistence_and_non_destructive_init(app, player):
     fresh = restarted.test_client()
     assert login(fresh).status_code == 302
     assert fresh.get('/api/runs').json['runs'][0]['score'] == 123
-    assert run_id in fresh.get('/dashboard').text
+    assert fresh.get(f'/api/runs/{run_id}').json['score'] == 123
+    assert '<strong>123</strong>' in fresh.get('/dashboard').text
 
 
 def test_ownership(app, player):
@@ -172,11 +173,12 @@ def test_duplicate_start_and_completion(app, player):
     dashboard = player.get('/dashboard').text
     assert '<dt>Total runs</dt><dd>1</dd>' in dashboard
     assert '<dt>Best score</dt><dd>123</dd>' in dashboard
-    assert dashboard.count(run_id) == 1
+    assert dashboard.count('<strong>123</strong>') == 1
+    assert run_id not in dashboard
     assert start(player) != run_id
 
 
-@pytest.mark.parametrize('data', [{}, {'score': -1}, {'score': 2001}, {'score': True}, {'score': 1.5}, {'score': '100'}, {'score': 10, 'user_id': 2}, [], {'score': None}])
+@pytest.mark.parametrize('data', [{}, {'score': -1}, {'score': 3001}, {'score': True}, {'score': 1.5}, {'score': '100'}, {'score': 10, 'user_id': 2}, [], {'score': None}])
 def test_invalid_results(app, player, data):
     run_id = start(player)
     age(app, run_id)
@@ -193,7 +195,7 @@ def test_timing_and_expiration(app, player):
     assert complete(player, run_id).status_code == 404
 
 
-@pytest.mark.parametrize('score', [0, 800])
+@pytest.mark.parametrize('score', [0, 2000, 2001, 3000])
 def test_score_boundaries(app, player, score):
     run_id = start(player)
     age(app, run_id)
@@ -223,7 +225,7 @@ def test_concurrent_duplicate_completion(app, player):
         login(client)
     csrf_headers = [headers(client) for client in clients]
     def submit(index):
-        return clients[index].post(f'/api/runs/{run_id}/complete', json={'score': 123, 'elapsed_seconds': 20, 'reason': 'finished'}, headers=csrf_headers[index]).status_code
+        return clients[index].post(f'/api/runs/{run_id}/complete', json={'score': 123, 'elapsed_seconds': 60, 'reason': 'finished'}, headers=csrf_headers[index]).status_code
     with ThreadPoolExecutor(max_workers=2) as executor:
         assert sorted(executor.map(submit, [0, 1])) == [200, 409]
     assert len(player.get('/api/runs').json['runs']) == 1
@@ -255,13 +257,13 @@ def test_integrated_early_collision_and_returning_player(app, player):
     assert player.get(f'/api/runs/{run_id}').status_code == 401
     assert login(player).status_code == 302
     assert player.get(f'/api/runs/{run_id}').json['score'] == 75
-    assert run_id in player.get('/dashboard').text
+    assert '<strong>75</strong>' in player.get('/dashboard').text
 
 
 def test_paused_run_uses_active_time(app, player):
     run_id = start(player)
-    age(app, run_id, 90)  # 20 seconds driving plus 70 seconds paused.
-    assert complete(player, run_id, {'score': 500, 'elapsed_seconds': 20, 'reason': 'finished'}).status_code == 200
+    age(app, run_id, 90)  # 60 seconds driving plus 30 seconds paused.
+    assert complete(player, run_id, {'score': 500, 'elapsed_seconds': 60, 'reason': 'finished'}).status_code == 200
 
 
 @pytest.mark.parametrize('data', [
@@ -269,9 +271,9 @@ def test_paused_run_uses_active_time(app, player):
     {'score': 0, 'elapsed_seconds': True, 'reason': 'collision'},
     {'score': 0, 'elapsed_seconds': float('nan'), 'reason': 'collision'},
     {'score': 0, 'elapsed_seconds': 10**400, 'reason': 'collision'},
-    {'score': 0, 'elapsed_seconds': 21, 'reason': 'collision'},
+    {'score': 0, 'elapsed_seconds': 61, 'reason': 'collision'},
     {'score': 0, 'elapsed_seconds': 5, 'reason': 'finished'},
-    {'score': 201, 'elapsed_seconds': 5, 'reason': 'collision'},
+    {'score': 251, 'elapsed_seconds': 5, 'reason': 'collision'},
     {'score': 0, 'elapsed_seconds': 5, 'reason': 'invented'},
 ])
 def test_integrated_result_validation(app, player, data):
@@ -328,9 +330,11 @@ def test_dashboard_orders_results_and_counts_all_completed_runs(app, player):
     dashboard = player.get('/dashboard').text
     assert '<dt>Total runs</dt><dd>11</dd>' in dashboard
     assert '<dt>Best score</dt><dd>499</dd>' in dashboard
-    recent, earlier = dashboard.split('<summary>Earlier results</summary>')
-    assert recent.index('result-11') < recent.index('result-02')
-    assert 'result-01' not in recent and 'result-01' in earlier
+    recent, earlier = dashboard.split('<summary>Earlier results')
+    assert recent.index('<strong>489</strong>') < recent.index('<strong>498</strong>')
+    assert '<strong>499</strong>' not in recent and '<strong>499</strong>' in earlier
+    assert 'result-01' not in dashboard
+    assert 'datetime="1970-01-01T00:00:11Z"' in recent
     assert pending not in dashboard
 
 
@@ -384,7 +388,7 @@ def test_password_change_revokes_all_old_sessions_and_keeps_results(app, player)
     assert login(player, password=NEW_PASSWORD).status_code == 302
     dashboard = player.get('/dashboard').text
     assert 'Night Driver’s results' in dashboard
-    assert run_id in dashboard
+    assert player.get(f'/api/runs/{run_id}').status_code == 200
     assert '<dt>Best score</dt><dd>123</dd>' in dashboard
 
 
@@ -421,11 +425,17 @@ def test_migration_preserves_legacy_accounts_scores_and_later_updates(tmp_path):
         """)
         db.execute('INSERT INTO users VALUES (?, ?, ?)', (42, 'alice', generate_password_hash(PASSWORD)))
         db.execute('INSERT INTO runs VALUES (?, ?, ?, ?, ?)', ('old-run', 42, 0, 20, 1600))
+        db.execute("INSERT INTO runs(id,user_id,started_at) VALUES ('old-pending',42,strftime('%s','now')-30)")
 
     config = {'TESTING': True, 'SECRET_KEY': 'test-only-secret', 'DATABASE': str(database)}
     client = create_app(config).test_client()
     assert login(client).status_code == 302
-    assert 'alice’s results' in client.get('/dashboard').text
+    assert 'Legacy 20-second run' in client.get('/dashboard').text
+    old_ticket = client.post('/api/runs', headers=headers(client)).json
+    assert (old_ticket['id'], old_ticket['duration_seconds'], old_ticket['max_speed']) == ('old-pending', 20, 40)
+    legacy_result = {'score': 801, 'elapsed_seconds': 20, 'reason': 'finished'}
+    assert complete(client, 'old-pending', legacy_result).status_code == 400
+    assert complete(client, 'old-pending', {**legacy_result, 'score': 800}).status_code == 200
     assert update_account(client, 'display_name', display_name='Veteran').status_code == 302
     assert update_account(client, 'password', current_password=PASSWORD, new_password=NEW_PASSWORD).status_code == 302
 
@@ -433,5 +443,94 @@ def test_migration_preserves_legacy_accounts_scores_and_later_updates(tmp_path):
     assert login(restarted, password=NEW_PASSWORD).status_code == 302
     dashboard = restarted.get('/dashboard').text
     assert 'Veteran’s results' in dashboard
-    assert 'old-run' in dashboard
+    assert restarted.get('/api/runs/old-run').json['score'] == 1600
+    assert 'old-run' not in dashboard
     assert '<dt>Best score</dt><dd>1600</dd>' in dashboard
+
+
+@pytest.mark.parametrize('traffic', ['light', 'medium', 'heavy'])
+def test_challenge_selection_is_bound_to_ticket(app, player, traffic):
+    def select(options):
+        return player.post('/api/runs', json=options, headers=headers(player))
+
+    ticket = select({'restart': True, 'traffic': traffic, 'mode': 'timed60'}).json
+    assert (ticket['mode'], ticket['traffic'], ticket['duration_seconds'], ticket['max_speed']) == ('timed60', traffic, 60, 50)
+    assert select({'traffic': 'light'}).json == ticket
+    for invalid in [{'mode': 'legacy20'}, {'mode': 'survival'}, {'traffic': 'unknown'}, {'max_speed': 100}]:
+        assert select({'restart': True, **invalid}).status_code == 400
+    age(app, ticket['id'])
+    assert complete(player, ticket['id'], {'score': 800, 'elapsed_seconds': 20, 'reason': 'finished'}).status_code == 400
+    assert complete(player, ticket['id'], {'score': 3000}).status_code == 200
+    assert f'{traffic.capitalize()} traffic' in player.get('/dashboard').text
+
+
+def test_abandon_removes_only_own_pending_run(app, player):
+    run_id = start(player)
+    path = f'/api/runs/{run_id}/abandon'
+    other = app.test_client()
+    register(other, 'second')
+    login(other, 'second')
+    assert player.post(path).status_code == 400
+    assert other.post(path, headers=headers(other)).status_code == 200
+    assert player.get(f'/api/runs/{run_id}').status_code == 200
+    assert player.post(path, headers=headers(player)).status_code == 200
+    assert player.post(path, headers=headers(player)).status_code == 200
+    assert complete(player, run_id).status_code == 404
+    assert player.get('/api/runs').json['runs'] == []
+    saved = start(player)
+    age(app, saved)
+    assert complete(player, saved).status_code == 200
+    player.post(f'/api/runs/{saved}/abandon', headers=headers(player))
+    assert player.get(f'/api/runs/{saved}').json['score'] == 123
+
+
+def test_original_and_revised_labels_survive_together(app, player):
+    for mode in ['timed60', 'timed60-v2']:
+        ticket = player.post('/api/runs', json={'mode': mode, 'traffic': 'heavy'}, headers=headers(player)).json
+        age(app, ticket['id'])
+        assert complete(player, ticket['id']).status_code == 200
+    page = player.get('/dashboard').text
+    assert 'Heavy traffic <span>(original presets)</span>' in page
+    assert 'Heavy traffic <span>(revised presets)</span>' in page
+
+
+def test_account_theme_and_form_feedback(client):
+    stylesheet = '/static/account.css'
+    for path in ['/', '/login', '/register']:
+        assert f'href="{stylesheet}"' in client.get(path).text
+    response = client.get(stylesheet)
+    assert response.status_code == 200
+    assert response.mimetype == 'text/css'
+    assert 'aria-describedby="username-hint"' in client.get('/register').text
+    invalid = register(client, 'ab').text
+    assert 'aria-invalid="true"' in invalid
+    assert 'id="username-errors" role="alert"' in invalid
+    assert 'notice error' in client.post('/register').text
+
+    register(client)
+    login(client)
+    assert update_account(client, 'display_name', display_name='New Driver').status_code == 302
+    assert 'notice success' in client.get('/account').text
+    assert f'href="{stylesheet}"' in client.get('/dashboard').text
+
+
+def test_home_uses_only_the_signed_in_players_completed_scores(app, player):
+    with app.app_context(), get_db() as db:
+        db.execute("INSERT INTO users (id, username, password_hash) VALUES (99, 'other', 'unused')")
+        db.execute("INSERT INTO runs VALUES ('other-score',99,0,1,987, 'timed60-v2','heavy')")
+    start(player)
+    empty = player.get('/').text
+    assert 'Highway Racing' in empty
+    assert 'Finish a run to set your first score.' in empty
+    assert '987 m' not in empty
+    assert 'href="/play/">Play Now' in empty
+    assert 'href="/dashboard">My Results' in empty
+
+    run_id = start(player)
+    age(app, run_id)
+    assert complete(player, run_id, {'score': 0}).status_code == 200
+    assert '<p class="racing-best">0 m</p>' in player.get('/').text
+
+    guest = app.test_client()
+    assert 'Personal best' not in guest.get('/').text
+    assert guest.get('/play/').location == '/login'

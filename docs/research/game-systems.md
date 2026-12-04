@@ -1,5 +1,7 @@
 # Graphics, physics, and traffic
 
+For the December 6 scope and current implementation status, see the [Review 4 specification](/planning/review-4). The material below records the earlier plan.
+
 **Research and proposed design only.** Three.js is selected. No game systems have been implemented.
 
 ## Realistic-looking graphics

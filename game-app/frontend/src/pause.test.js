@@ -1,0 +1,56 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { startRun, abandonRun, saveRun } from './api.js';
+
+vi.mock('./api.js', () => ({ startRun: vi.fn(), abandonRun: vi.fn(), saveRun: vi.fn() }));
+vi.mock('./scene.js', () => ({ createScene: () => () => {} }));
+afterEach(() => vi.unstubAllGlobals());
+
+it('supports keyboard resume, canceled and confirmed restart/exit without saving', async () => {
+  const elements = new Map();
+  const element = id => {
+    if (!elements.has(id)) elements.set(id, { blur() {}, value: 'heavy' });
+    return elements.get(id);
+  };
+  let frame;
+  let now = performance.now();
+  const tick = () => frame(now += 20);
+  const events = new Map();
+  const confirm = vi.fn();
+  const assign = vi.fn();
+  vi.stubGlobal('requestAnimationFrame', cb => { frame = cb; });
+  vi.stubGlobal('document', { addEventListener() {}, getElementById: element });
+  vi.stubGlobal('window', { addEventListener: (key, cb) => events.set(key, cb), confirm, location: { assign } });
+  startRun.mockResolvedValueOnce({ id: 'first', traffic: 'heavy' }).mockResolvedValueOnce({ id: 'second', traffic: 'heavy' });
+  await import('./main.js');
+  await element('action').onclick();
+  const pauseKey = () => events.get('keydown')({ code: 'Escape', preventDefault() {} });
+  tick();
+  pauseKey();
+  tick();
+  const pausedTime = element('time').textContent;
+  tick();
+  expect(element('time').textContent).toBe(pausedTime);
+  expect(element('traffic-choice').hidden).toBe(true);
+  expect(element('message').textContent).toBe('Traffic: Heavy');
+  expect(element('action').textContent).toBe('Resume Driving');
+  expect(element('signin-nav').hidden).toBe(true);
+  confirm.mockReturnValue(false);
+  await element('restart').onclick();
+  await element('exit').onclick();
+  expect(startRun).toHaveBeenCalledTimes(1);
+  expect(abandonRun).not.toHaveBeenCalled();
+  expect(assign).not.toHaveBeenCalled();
+  pauseKey();
+  tick();
+  expect(element('panel').hidden).toBe(true);
+  pauseKey();
+  confirm.mockReturnValue(true);
+  await element('restart').onclick();
+  expect(startRun).toHaveBeenCalledTimes(2);
+  expect(startRun).toHaveBeenLastCalledWith('heavy');
+  pauseKey();
+  await element('exit').onclick();
+  expect(abandonRun).toHaveBeenCalledWith({ id: 'second', traffic: 'heavy' });
+  expect(assign).toHaveBeenCalledWith('/dashboard');
+  expect(saveRun).not.toHaveBeenCalled();
+});

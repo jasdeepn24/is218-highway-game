@@ -1,11 +1,11 @@
 :root {
   font-family: system-ui, sans-serif;
   color: #f2f5f5;
-  background: #b9c7cb;
+  background: #c4d9df;
   font-synthesis: none;
   --panel: #171e22f5;
   --muted: #c3cdce;
-  --accent: #ead3a1;
+  --accent: #ffd160;
 }
 
 * { box-sizing: border-box; }
@@ -14,8 +14,8 @@ body {
   margin: 0;
   min-height: 100vh;
   background:
-    radial-gradient(ellipse 80% 23% at 88% 13%, #f7ebd66b, transparent 72%),
-    linear-gradient(#64869d, #95b2c2 20%, #b9c7cb 36%);
+    radial-gradient(ellipse 80% 23% at 78% 23%, #fff5bf80, transparent 72%),
+    linear-gradient(#5485af, #94bcd2 26%, #c4d9df 45%);
 }
 
 canvas { display: block; position: fixed; inset: 0; }
@@ -102,6 +102,8 @@ button:disabled { opacity: 0.55; cursor: default; }
 }
 
 #panel[hidden] { display: none; }
+#pause-actions:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+#pause-actions button { background: #2c363d; border-color: #75848c; color: #fff; }
 #panel h1 { font-size: clamp(26px, 4vw, 36px); line-height: 1.1; margin: 0 0 12px; }
 #panel p { line-height: 1.45; }
 #panel p:last-child { margin-bottom: 0; }

@@ -3,11 +3,11 @@ layout: home
 hero:
   name: Highway Game Lab
   text: How far can AI take a browser driving game?
-  tagline: IS218 · Jasdeep Nagra. Researching realistic-looking highway driving with Three.js, keyboard and Bluetooth controllers on Mac, and a local Flask/SQLite backend in progress.
+  tagline: IS218 · Jasdeep Nagra. Researching realistic-looking highway driving with Three.js, keyboard and Bluetooth controllers on Mac, and private results in Flask/SQLite.
   actions:
     - theme: brand
-      text: Explore the research
-      link: /research/overview
+      text: Review 4 specification
+      link: /planning/review-4
     - theme: alt
       text: Visual references
       link: /research/visual-references
@@ -28,11 +28,9 @@ features:
 
 ## Current checkpoint
 
-**Review 2 is the project plan/SPEC, due November 26, 2026 at 2:30 PM ET. Review 3 Integrated Build is November 30.**
+The [Review 4 specification](/planning/review-4) records the local 60-Second Challenge with Light, Medium and Heavy traffic, legacy score migration and the playtests still needed by December 6. Endless Survival is the next planned mode.
 
-The [engineering plan](/planning/engineering-plan) records the design and testing plans; the [specification](/planning/specification#main-workflow) defines register → sign in → play a 20-second highway game → save score → view private results, with five preserved user stories. The [roadmap](/planning/roadmap#mapping-stages-to-course-reviews) reflects Professor Williams's clarification.
-
-Keyboard gameplay and saved private results are implemented, with a recorded local Chrome journey and successful application CI. See the [current GitHub evidence](/planning/experiments#current-github-status). Dashboard totals, account maintenance, controller support, mobile touch controls and full accessibility checks remain planned.
+The [Review 3 Integrated Build](/planning/integrated-build) records the working 20-second keyboard game, private dashboard totals, saved results and account settings. The [original specification](/planning/specification) and [roadmap](/planning/roadmap) preserve earlier checkpoints. Physical controller verification and mobile touch controls remain open.
 
 Soccer and basketball remain documented as [alternatives considered](/research/game-ideas). Three.js with vanilla JavaScript and Vite is selected for gameplay; Flask/SQLite handles accounts and saved runs. Basic movement and collisions come first; Rapier is only a possible later experiment. Swift and Metal are excluded.
 
@@ -78,7 +76,7 @@ Implement keyboard gameplay first. Controller support remains required, but is n
 
 ### Integration and earlier optional ideas
 
-- Minimum Stage 3 integration connects playable runs to the [local Flask/SQLite backend](/planning/accounts), including private saved results. Dashboard totals and account maintenance remain planned for later build work.
+- Minimum Stage 3 integration connects playable runs to the [local Flask/SQLite backend](/planning/accounts), including private saved results. Review 3 subsequently added dashboard totals and account maintenance.
 - Optional additions: a first-person cockpit camera, extra visual
   polish, and a near-miss bonus with rules preventing repeated
   awards for the same encounter, retained from earlier research; these are not additions to the approved five stories.

@@ -10,7 +10,7 @@ describe('highway rules', () => {
     advance(game, 2.5, { accelerate: true, steer: 1 });
     expect(game.speed).toBeGreaterThan(39);
     advance(game, 1.5, { accelerate: true, steer: 1 });
-    expect(game.speed).toBe(40);
+    expect(game.speed).toBe(MAX_SPEED);
     expect(game.x).toBe(ROAD_LIMIT);
     expect(game.score).toBe(Math.floor(game.distance));
     expect(game.score).toBeGreaterThan(90);
@@ -23,7 +23,8 @@ describe('highway rules', () => {
     expect(game.x).toBeGreaterThan(0.25);
     const x = game.x;
     advance(game, 0.3, { accelerate: true, brake: true });
-    expect(game.x).toBe(x);
+    expect(game.x).toBeGreaterThan(x);
+    expect(game.x - x).toBeLessThan(0.15);
     expect(game.speed).toBe(0);
   });
 
@@ -40,12 +41,12 @@ describe('highway rules', () => {
     expect(game.elapsed).toBeGreaterThan(snapshot.elapsed);
     expect(game.obstacles[0].z).not.toBe(snapshot.obstacles[0].z);
   });
-  it('ends at 20 seconds, freezes the result, and resets for replay', () => {
+  it('ends at 60 seconds, freezes the result, and resets for replay', () => {
     const game = running();
-    advance(game, 20, { accelerate: true });
+    advance(game, DURATION, { accelerate: true });
     expect(game.status).toBe('over');
     expect(game.reason).toBe('finished');
-    expect(game.elapsed).toBe(20);
+    expect(game.elapsed).toBe(DURATION);
     const score = game.score;
     advance(game, 2, { accelerate: true });
     expect(game.score).toBe(score);
@@ -53,7 +54,7 @@ describe('highway rules', () => {
     expect(replay).toMatchObject({ score: 0, elapsed: 0, obstacles: [], nextId: 0, status: 'ready' });
     replay.status = 'running';
     step(replay, {}, 1 / 60, () => 0.5);
-    expect(replay.obstacles.map(car => car.id)).toEqual([0, 1, 2]);
+    expect(replay.obstacles.map(car => car.id).sort()).toEqual([0, 1, 2]);
   });
   it('detects collisions but allows adjacent lanes', () => {
     const game = running();
@@ -75,7 +76,7 @@ describe('highway rules', () => {
     const previousZ = game.obstacles[0].z;
     game.speed = MAX_SPEED;
     step(game, { accelerate: true }, 0.5);
-    expect(game.obstacles[0].z - previousZ).toBeCloseTo(12);
+    expect(game.obstacles[0].z - previousZ).toBeCloseTo((MAX_SPEED - 16) * 0.5);
   });
 
   it('detects swept collisions from both directions', () => {
@@ -106,7 +107,7 @@ describe('highway rules', () => {
     game.status = 'running';
     step(game, {}, 1 / 60, () => 0.5);
     expect(game.obstacles.map(car => car.x).sort((a, b) => a - b)).toEqual([-3.5, 0, 3.5]);
-    expect(game.obstacles.every(car => car.z < -39 && car.speed >= 14 && car.speed <= 24)).toBe(true);
+    expect(game.obstacles.every(car => car.z < -39 && car.speed >= 17 && car.speed <= 27)).toBe(true);
   });
 
   it.each([1, 5, 42])('keeps traffic spaced and a full-speed route playable (seed %i)', seed => {
@@ -152,4 +153,77 @@ describe('highway rules', () => {
     advance(b, 10, { accelerate: true }, 60);
     expect(Math.abs(a.distance - b.distance) / b.distance).toBeLessThan(0.01);
   });
+});
+
+it('orders traffic density across 100 matched seeds while preserving passing space', () => {
+  const means = [];
+  for (const [traffic, minimumGap] of [['light', 32], ['medium', 24], ['heavy', 21]]) {
+    let nearbyCars = 0;
+    for (let seed = 1; seed <= 100; seed++) {
+      let state = seed;
+      const random = () => {
+        state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+        return state / 2 ** 32;
+      };
+      const game = createGame({ traffic });
+      game.status = 'running';
+      let lane = 0;
+      let tightest = Infinity;
+      for (let frame = 0; frame < 3600; frame++) {
+        // React to the nearest oncoming encounter; steer only into a clear adjacent lane.
+        const danger = game.obstacles.some(c => c.x === lane && c.z > -31 && c.z < 4);
+        if (danger && Math.abs(lane - game.x) < 0.15) {
+          const next = [lane - 3.5, lane + 3.5].find(x => Math.abs(x) <= 3.5 &&
+            !game.obstacles.some(c => c.x === x && c.z > -22 && c.z < 6));
+          if (next !== undefined) lane = next;
+        }
+        step(game, { accelerate: true, steer: Math.abs(lane - game.x) < 0.12 ? 0 : Math.sign(lane - game.x) }, 1 / 60, random);
+        for (const [i, car] of game.obstacles.entries()) {
+          if (car.z < 0 && car.z > -105) nearbyCars++;
+          if (i) tightest = Math.min(tightest, car.z - game.obstacles[i - 1].z);
+        }
+      }
+      expect(game.reason, traffic + ' seed ' + seed).toBe('finished');
+      expect(tightest).toBeGreaterThanOrEqual(minimumGap - 1e-6);
+    }
+    means.push(nearbyCars / (100 * 3600));
+  }
+  expect(means[1]).toBeGreaterThan(means[0] * 1.15);
+  expect(means[2]).toBeGreaterThan(means[1] * 1.15);
+  console.info('Mean cars in the next 105 m (Light, Medium, Heavy):', means.map(n => n.toFixed(2)).join(', '));
+});
+
+it('ramps a steering tap, settles after release, and reverses promptly at 180 km/h', () => {
+  const game = running();
+  game.speed = MAX_SPEED;
+  const tick = steer => step(game, { accelerate: true, steer }, 1 / 60);
+  tick(1);
+  expect(game.steer).toBeGreaterThan(0);
+  expect(game.x).toBeLessThan(0.04);
+  for (let i = 0; i < 15; i++) tick(1);
+  expect(game.steer).toBeGreaterThan(0.97);
+  const heldX = game.x;
+  tick(0);
+  expect(game.steer).toBeGreaterThan(0);
+  expect(game.steer).toBeLessThan(0.7);
+  for (let i = 0; i < 12; i++) tick(0);
+  expect(game.steer).toBe(0);
+  expect(game.x - heldX).toBeLessThan(0.22);
+  for (let i = 0; i < 12; i++) tick(1);
+  tick(-1);
+  expect(game.steer).toBeGreaterThan(-1);
+  tick(-1);
+  expect(game.steer).toBeLessThan(0);
+  const reversalX = game.x;
+  tick(-1);
+  expect(game.x).toBeLessThan(reversalX);
+});
+
+it.each([false, true])('Heavy opening: braking-free escape with steering=%s', steer => {
+  const game = createGame({ traffic: 'heavy' });
+  Object.assign(game, { status: 'running', spawnIn: 100, speed: MAX_SPEED,
+    obstacles: [{ id: 1, x: 3.5, z: -55, speed: 24 }, { id: 2, x: 0, z: -30, speed: 20 }] });
+  for (let i = 0; i < 75; i++) step(game, { accelerate: true, steer: steer && game.x > -3.5 ? -1 : 0 }, 1 / 60);
+  expect(game.status).toBe(steer ? 'running' : 'over');
+  if (!steer) expect(game.reason).toBe('collision');
 });

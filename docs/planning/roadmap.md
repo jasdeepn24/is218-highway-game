@@ -1,5 +1,7 @@
 # Research roadmap
 
+For the December 6 scope and current implementation status, see the [Review 4 specification](/planning/review-4). The material below records the earlier plan.
+
 ## Review 1 historical checkpoint
 
 **IS218 Creative Project Review 1 was due November 12, 2026 at 2:30 PM Eastern.** The statuses below preserve the recorded checkpoint; pending items have not been independently rechecked in this documentation update.

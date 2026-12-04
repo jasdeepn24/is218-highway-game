@@ -1,1 +1,9 @@
-{% extends 'base.html' %}{% block content %}<h1>Request rejected</h1><p>{{ message }}</p>{% endblock %}
+{% extends 'base.html' %}
+{% block title %}Request rejected · Highway Racing{% endblock %}
+{% block content %}
+<section class="card auth">
+  <h1>Request rejected</h1>
+  <p class="notice error" role="alert">{{ message }}</p>
+  <a class="button secondary" href="{{ url_for('dashboard' if current_user.is_authenticated else 'login_view') }}">{{ 'My results' if current_user.is_authenticated else 'Sign in' }}</a>
+</section>
+{% endblock %}
