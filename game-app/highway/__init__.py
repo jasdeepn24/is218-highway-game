@@ -252,7 +252,9 @@ def create_app(test_config=None):
                 or type(options.get('restart', False)) is not bool
                 or options.get('mode', 'timed60-v2') not in ('timed60', 'timed60-v2')
                 or options.get('traffic', 'medium') not in tuple(CATALOG['traffic'])):
-            return jsonify(error='Choose Light, Medium or Heavy for the 60-Second Challenge'), 400
+            return jsonify(error='Choose Light, Medium, Heavy or Extreme for the 60-Second Challenge'), 400
+        if options.get('mode') == 'timed60' and options.get('traffic') == 'extreme':
+            return jsonify(error='Extreme requires the current 60-Second Challenge'), 400
         # Repeated start requests return the same pending ticket; expired tickets are discarded.
         with db:
             # Explicit new-game action abandons an unfinished ticket (including another tab).

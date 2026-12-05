@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Highway Racing{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='account.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='menu-pointer.css') }}">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -26,9 +27,11 @@
     </div>
   </nav>
 </header>
+<p class="shell controller-help"><span id="pad-status" role="status">Press a controller button to activate</span> · Left stick point · Right stick scroll · D-pad move · A select · B back</p>
 <main class="shell main" id="main" tabindex="-1">
   {% for message in get_flashed_messages() %}<p class="notice success" role="status">{{ message }}</p>{% endfor %}
   {% block content %}{% endblock %}
 </main>
+<script type="module" src="{{ url_for('static', filename='account-controller.js') }}"></script>
 </body>
 </html>

@@ -148,3 +148,6 @@ h1 + .notice { margin-top: 1rem; }
 @media (max-width: 45rem) {
   .racing-guide { grid-template-columns: 1fr; }
 }
+
+.controller-help { padding-block: 1rem; font-size: .875rem; }
+.controller-focus :focus { outline: 3px solid #ffdc9f; outline-offset: 4px; }

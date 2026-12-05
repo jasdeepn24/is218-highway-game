@@ -31,7 +31,7 @@ After frontend edits, rerun `npm run build` and reload `/play/`.
 
 1. Register a new username (3–32 ASCII letters, digits, underscores) and password
    (12–128 characters). Sign in with that account.
-2. Select **Play highway game**, choose Light, Medium or Heavy traffic, then **Start driving**. W/Up accelerates,
+2. Select **Play Now** (or **Play Game** on the dashboard), choose Light, Medium, Heavy or Extreme traffic, then **Start driving**. W/Up accelerates,
    S/Down brakes, A/D or Left/Right steers. P/Escape or Pause pauses/resumes.
    Leaving the browser automatically pauses and clears held input.
 3. Cover distance and avoid moving traffic for 60 active seconds, or hit traffic
@@ -51,6 +51,10 @@ uses the same run ID, so a lost HTTP response cannot create a second score. If y
 session expired, use the **Sign in** link (new tab), log into the original account,
 return, and retry. Keep the game tab open: unsaved results are in memory only.
 Starting another run requires confirmation before discarding an unsaved result.
+
+### Test Extreme with an Xbox One S
+
+Restart Flask after a rules change and reload the homepage in Chrome. Tap X to activate the paired controller, then A on Play Now. On Traffic, tap right twice from Medium to reach Extreme. Move down to Start Driving and press A. Compare a Heavy and Extreme run using the same environment. At 180 km/h, check how early you can spot an open lane or decide to brake. Press Menu and verify **Traffic: Extreme**, then confirm Restart Run. Finish or crash, check the save message, and open My Results to verify **Extreme traffic (revised presets)**. Drive Again keeps Extreme selected in the same game page.
 
 ## Persistence and security
 

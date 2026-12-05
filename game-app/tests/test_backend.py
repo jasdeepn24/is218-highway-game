@@ -464,6 +464,20 @@ def test_challenge_selection_is_bound_to_ticket(app, player, traffic):
     assert f'{traffic.capitalize()} traffic' in player.get('/dashboard').text
 
 
+def test_extreme_uses_current_tickets_and_saves_revised_label(app, player):
+    assert '<dt>Extreme</dt>' in player.get('/').text
+    for mode, status in [('timed60', 400), ('timed60-v2', 201)]:
+        response = player.post('/api/runs', json={'mode': mode, 'traffic': 'extreme'},
+                               headers=headers(player))
+        assert response.status_code == status
+    ticket = response.json
+    assert (ticket['traffic'], ticket['duration_seconds'], ticket['max_speed']) == ('extreme', 60, 50)
+    age(app, ticket['id'])
+    assert complete(player, ticket['id'], {'score': 3001}).status_code == 400
+    assert complete(player, ticket['id'], {'score': 3000}).status_code == 200
+    assert 'Extreme traffic <span>(revised presets)</span>' in player.get('/dashboard').text
+
+
 def test_abandon_removes_only_own_pending_run(app, player):
     run_id = start(player)
     path = f'/api/runs/{run_id}/abandon'
@@ -534,3 +548,18 @@ def test_home_uses_only_the_signed_in_players_completed_scores(app, player):
     guest = app.test_client()
     assert 'Personal best' not in guest.get('/').text
     assert guest.get('/play/').location == '/login'
+
+
+def test_controller_entry_points_and_protected_navigation(client):
+    for page in ['/', '/register', '/login']:
+        assert '/static/account-controller.js' in client.get(page).text
+    assert client.get('/play/').location.endswith('/login')
+    register(client)
+    login(client)
+    for page in ['/', '/dashboard']:
+        html = client.get(page).text
+        assert 'data-controller-primary class="button" href="/play/"' in html
+        assert '/static/account-controller.js' in html
+    assert '/static/account-controller.js' in client.get('/account').text
+    for module in ['account-controller', 'gamepad', 'controller-menu']:
+        assert client.get(f'/static/{module}.js').status_code == 200

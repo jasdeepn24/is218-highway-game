@@ -28,7 +28,7 @@ features:
 
 ## Current checkpoint
 
-The [Review 4 specification](/planning/review-4) records the local 60-Second Challenge with Light, Medium and Heavy traffic, legacy score migration and the playtests still needed by December 6. Endless Survival is the next planned mode.
+The [Review 4 specification](/planning/review-4) records the local 60-Second Challenge with Light, Medium, Heavy and Extreme traffic, legacy score migration and the playtests still needed by December 6. Endless Survival is the next planned mode.
 
 The [Review 3 Integrated Build](/planning/integrated-build) records the working 20-second keyboard game, private dashboard totals, saved results and account settings. The [original specification](/planning/specification) and [roadmap](/planning/roadmap) preserve earlier checkpoints. Physical controller verification and mobile touch controls remain open.
 

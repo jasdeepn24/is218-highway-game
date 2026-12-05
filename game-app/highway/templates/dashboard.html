@@ -19,7 +19,7 @@
 {% block content %}
 <div class="page-heading">
   <h1>{{ current_user.display_name }}’s results</h1>
-  <a class="button" href="{{ url_for('play') }}">Play game <span aria-hidden="true">→</span></a>
+  <a data-controller-primary class="button" href="{{ url_for('play') }}">Play game <span aria-hidden="true">→</span></a>
 </div>
 <dl class="stats">
   <div class="card stat"><dt>Total runs</dt><dd>{{ total_runs }}</dd></div>

@@ -127,3 +127,20 @@ it('samples a sub-tick steering tap exactly once', () => {
     vi.unstubAllGlobals();
   }
 });
+
+it('ignores keyboard auto-repeat after losing held input', () => {
+  const target = new EventTarget();
+  vi.stubGlobal('window', target);
+  try {
+    const input = keyboard(() => {});
+    const down = repeat => target.dispatchEvent(Object.assign(new Event('keydown'), { code: 'KeyW', repeat }));
+    down(false);
+    input.clear();
+    down(true);
+    expect(input.read()).toEqual(neutral);
+    down(false);
+    expect(input.read().accelerate).toBe(true);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

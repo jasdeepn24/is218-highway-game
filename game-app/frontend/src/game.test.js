@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createGame, step, togglePause, DURATION, MAX_SPEED, ROAD_LIMIT } from './game.js';
+import { createGame, step, togglePause, DURATION, MAX_SPEED, ROAD_LIMIT, TRAFFIC } from './game.js';
 const running = () => ({ ...createGame(), status: 'running', spawnIn: 100 });
 function advance(game, seconds, input = {}, hz = 60) {
   for (let i = 0; i < Math.round(seconds * hz); i++) step(game, input, 1 / hz, () => 0);
@@ -155,10 +155,18 @@ describe('highway rules', () => {
   });
 });
 
+it('preserves the three existing traffic presets', () => {
+  expect(TRAFFIC.light).toEqual({ gap: 32, spawnInterval: 0.9, minSpeed: 19, maxSpeed: 29 });
+  expect(TRAFFIC.medium).toEqual({ gap: 24, spawnInterval: 0.55, minSpeed: 17, maxSpeed: 27 });
+  expect(TRAFFIC.heavy).toEqual({ gap: 21, spawnInterval: 0.36, minSpeed: 20, maxSpeed: 32, queueGap: 3 });
+});
+
 it('orders traffic density across 100 matched seeds while preserving passing space', () => {
   const means = [];
-  for (const [traffic, minimumGap] of [['light', 32], ['medium', 24], ['heavy', 21]]) {
+  for (const [traffic, minimumGap] of [['light', 32], ['medium', 24], ['heavy', 21], ['extreme', 18]]) {
     let nearbyCars = 0;
+    let peakCars = 0;
+    let laneChanges = 0;
     for (let seed = 1; seed <= 100; seed++) {
       let state = seed;
       const random = () => {
@@ -175,10 +183,16 @@ it('orders traffic density across 100 matched seeds while preserving passing spa
         if (danger && Math.abs(lane - game.x) < 0.15) {
           const next = [lane - 3.5, lane + 3.5].find(x => Math.abs(x) <= 3.5 &&
             !game.obstacles.some(c => c.x === x && c.z > -22 && c.z < 6));
-          if (next !== undefined) lane = next;
+          if (next !== undefined) {
+            lane = next;
+            laneChanges++;
+          }
         }
+        const firstNewId = game.nextId;
         step(game, { accelerate: true, steer: Math.abs(lane - game.x) < 0.12 ? 0 : Math.sign(lane - game.x) }, 1 / 60, random);
+        peakCars = Math.max(peakCars, game.obstacles.length);
         for (const [i, car] of game.obstacles.entries()) {
+          if (car.id >= firstNewId) expect(car.z).toBeLessThanOrEqual(firstNewId === 0 ? -40 : -113);
           if (car.z < 0 && car.z > -105) nearbyCars++;
           if (i) tightest = Math.min(tightest, car.z - game.obstacles[i - 1].z);
         }
@@ -186,11 +200,15 @@ it('orders traffic density across 100 matched seeds while preserving passing spa
       expect(game.reason, traffic + ' seed ' + seed).toBe('finished');
       expect(tightest).toBeGreaterThanOrEqual(minimumGap - 1e-6);
     }
+    // The active road spans 186 m. Even the tightest pack must stay bounded.
+    expect(peakCars).toBeLessThanOrEqual(1 + Math.floor(186 / minimumGap));
+    console.info(traffic, { peakCars, laneChangesPerRun: laneChanges / 100 });
     means.push(nearbyCars / (100 * 3600));
   }
   expect(means[1]).toBeGreaterThan(means[0] * 1.15);
   expect(means[2]).toBeGreaterThan(means[1] * 1.15);
-  console.info('Mean cars in the next 105 m (Light, Medium, Heavy):', means.map(n => n.toFixed(2)).join(', '));
+  expect(means[3]).toBeGreaterThan(means[2] * 1.15);
+  console.info('Mean cars in the next 105 m (Light, Medium, Heavy, Extreme):', means.map(n => n.toFixed(2)).join(', '));
 });
 
 it('ramps a steering tap, settles after release, and reverses promptly at 180 km/h', () => {

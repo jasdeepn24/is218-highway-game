@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { environments, paints } from './appearance.js';
 import { createCarFactory } from './car.js';
 
 function randomSource(seed) {
@@ -59,10 +60,12 @@ function roadTexture(anisotropy) {
     const random = randomSource(218);
     const pixels = ctx.createImageData(size, size);
     for (let i = 0; i < pixels.data.length; i += 4) {
-      const grain = Math.round(58 + random() * 10);
+      const across = ((i / 4) % size + 0.5) / size * 13.6 - 6.8;
+      const wheelPath = Math.cos(across * Math.PI * 2 / 1.75);
+      const grain = Math.round(61 + random() * 13 - 3 * wheelPath + (Math.abs(across) > 5.35 ? 11 : 0));
       pixels.data[i] = grain;
       pixels.data[i + 1] = grain + 2;
-      pixels.data[i + 2] = grain + 5;
+      pixels.data[i + 2] = grain + 3;
       pixels.data[i + 3] = 255;
     }
     ctx.putImageData(pixels, 0, 0);
@@ -81,17 +84,43 @@ function roadTexture(anisotropy) {
   return texture;
 }
 
-function addRoad(scene, asphalt) {
+function grassTexture() {
+  const texture = canvasTexture(128, (ctx, size) => {
+    const random = randomSource(215);
+    const pixels = ctx.createImageData(size, size);
+    for (let i = 0; i < pixels.data.length; i += 4) {
+      const angleX = i / 4 % size * Math.PI * 2 / size;
+      const angleY = Math.floor(i / 4 / size) * Math.PI * 2 / size;
+      const shade = 4 * Math.sin(angleX + Math.cos(angleY)) + random() * 9;
+      pixels.data.set([101 + shade, 124 + shade, 78 + shade, 255], i);
+    }
+    ctx.putImageData(pixels, 0, 0);
+  });
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(420 / 16, 320 / 16);
+  return texture;
+}
+
+function addRoad(scene, asphalt, grass) {
   const ground = new THREE.PlaneGeometry(420, 320).rotateX(-Math.PI / 2);
-  addMesh(scene, ground, matte(0x729364), 0, -0.085, -120);
+  addMesh(scene, ground, matte(0xffffff, { map: grass }), 0, -0.085, -120);
   addMesh(scene, new THREE.PlaneGeometry(13.6, 240).rotateX(-Math.PI / 2),
     matte(0xffffff, { map: asphalt }), 0, 0, -100);
 
-  const shoulder = matte(0x89958a);
-  const steel = matte(0x8c9396);
+  const shoulder = matte(0x958e7b);
+  const steel = matte(0x969fa1, { metalness: 0.22, roughness: 0.55 });
+  // A folded steel face built from four long strips; the posts sit behind it.
+  const vertices = [];
+  for (const [x, y] of [[0, 0], [0.07, 0.07], [0.02, 0.14], [0.07, 0.21], [0, 0.26]]) {
+    vertices.push(x, y, -120, x, y, 120);
+  }
+  const rail = new THREE.BufferGeometry();
+  rail.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  rail.setIndex([0,2,1, 1,2,3, 2,4,3, 3,4,5, 4,6,5, 5,6,7, 6,8,7, 7,8,9]);
+  rail.computeVertexNormals();
   for (const side of [-1, 1]) {
     addMesh(scene, new THREE.BoxGeometry(0.54, 0.028, 240), shoulder, side * 6.8, -0.008, -100);
-    addMesh(scene, new THREE.BoxGeometry(0.17, 0.17, 240), steel, side * 7.04, 0.52, -100);
+    addMesh(scene, side === 1 ? rail.clone().rotateY(Math.PI) : rail, steel, side * 7.04, 0.39, -100);
   }
 
   const track = new THREE.Group();
@@ -112,7 +141,8 @@ function addScenery(scene) {
   const random = randomSource(46);
   const trunks = [];
   const crowns = [];
-  const greens = [0x416e54, 0x355f4a, 0x587954, 0x637e56];
+  const broadleaf = [];
+  const greens = [0x365747, 0x426450, 0x586b4c, 0x657653];
   for (const side of [-1, 1]) {
     for (let i = 0; i < 17; i++) {
       const x = side * (9.8 + random() * 23);
@@ -124,6 +154,12 @@ function addScenery(scene) {
       for (let start = 20; start > -224; start -= SCENERY_PERIOD) {
         const z = start - depth;
         trunks.push({ x, y: height * 0.33, z, height });
+        if (i % 4 === 2) {
+          broadleaf.push({ x, y: height * 0.64, z, width: width * 1.65, height: height * 0.36, color, rotation });
+          broadleaf.push({ x: x + width, y: height * 0.55, z: z + 0.35, width: width * 1.15,
+            height: height * 0.24, color, rotation: rotation + 1 });
+          continue;
+        }
         crowns.push({ x, y: height * 0.43, z, width, height, color, rotation });
         crowns.push({ x, y: height * 0.61, z, width: width * 0.78, height: height * 0.87, color, rotation });
         crowns.push({ x, y: height * 0.80, z, width: width * 0.56, height: height * 0.71, color, rotation });
@@ -132,7 +168,18 @@ function addScenery(scene) {
   }
   const scenery = new THREE.Group();
   addInstances(scenery, new THREE.CylinderGeometry(0.08, 0.14, 0.67, 5), matte(0x7a5339), trunks);
-  addInstances(scenery, new THREE.ConeGeometry(1.15, 0.56, 5), matte(0xffffff, { flatShading: true }), crowns);
+  // Uneven branch tips break up the silhouette. All crown tiers share this fan.
+  const crown = new THREE.ConeGeometry(1.17, 0.56, 9, 1, true).toNonIndexed();
+  const pos = crown.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    if (pos.getY(i) > 0) continue;
+    const angle = Math.atan2(pos.getX(i), pos.getZ(i));
+    const scale = 0.89 + 0.13 * Math.cos(4 * angle);
+    pos.setXYZ(i, pos.getX(i) * scale, pos.getY(i) + 0.055 * Math.sin(3 * angle), pos.getZ(i) * scale);
+  }
+  crown.computeVertexNormals();
+  addInstances(scenery, crown, matte(0xffffff), crowns);
+  addInstances(scenery, new THREE.IcosahedronGeometry(1), matte(0xffffff), broadleaf);
   scene.add(scenery);
   return scenery;
 }
@@ -140,19 +187,27 @@ function addScenery(scene) {
 // Two overlapping ridgelines keep a stable horizon while the nearby trees scroll.
 function addMountains(scene) {
   const random = randomSource(218);
-  const peaks = [];
-  for (const z of [-185, -141]) {
-    for (let x = -250; x <= 250; x += 23) {
-      const valley = Math.min(1, Math.abs(x) / 65);
-      peaks.push({
-        x: x + random() * 13, y: -1, z: z - random() * 9,
-        width: 27 + random() * 19, height: 9 + valley * (17 + random() * 25),
-        rotation: random() * Math.PI, color: z < -150 ? 0x6793b3 : 0x647f76,
-      });
+  // Continuous terrain strips have connected saddles and a clear central pass.
+  for (const [layer, depth] of [188, 147].entries()) {
+    const vertices = [];
+    const indices = [];
+    for (let col = 0; col <= 56; col++) {
+      const x = -252 + 9 * col;
+      const envelope = Math.min(1, Math.abs(x) / 66);
+      const height = 7 + envelope * (15 + 7 * Math.sin(col * 0.58 + layer)
+        + 8 * Math.sin(col * 0.27) + random() * 7) + (1 - layer) * 9;
+      vertices.push(x, -2, -depth + 17, x + random() * 4, height * 0.50, -depth + 7 + random() * 7,
+        x, height, -depth - random() * 5);
+      if (col === 0) continue;
+      const a = (col - 1) * 3;
+      indices.push(a, a + 3, a + 1, a + 1, a + 3, a + 4, a + 1, a + 4, a + 2, a + 2, a + 4, a + 5);
     }
+    const ridge = new THREE.BufferGeometry();
+    ridge.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+    ridge.setIndex(indices);
+    ridge.computeVertexNormals();
+    addMesh(scene, ridge, matte(layer ? 0x697e71 : 0x788ca2, { flatShading: true }), 0, 0, 0);
   }
-  const peak = new THREE.ConeGeometry(1, 1, 5).translate(0, 0.5, 0);
-  addInstances(scene, peak, matte(0xffffff, { flatShading: true }), peaks);
 }
 
 export function createScene(canvas) {
@@ -162,14 +217,16 @@ export function createScene(canvas) {
   scene.fog = new THREE.Fog(0xc4d9df, 68, 250);
   const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 280);
 
-  scene.add(new THREE.HemisphereLight(0xe9f6ff, 0xb7ad9b, 1.5));
+  const sky = new THREE.HemisphereLight();
+  scene.add(sky);
   const sun = new THREE.DirectionalLight(0xfff0dc, 1.85);
-  sun.position.set(-18, 21, 9);
+  sun.position.set(-19, 18, 6);
   scene.add(sun);
 
   addMountains(scene);
   const asphalt = roadTexture(renderer.capabilities.getMaxAnisotropy());
-  const track = addRoad(scene, asphalt);
+  const grass = grassTexture();
+  const track = addRoad(scene, asphalt, grass);
   const scenery = addScenery(scene);
   const car = createCarFactory(carShadow());
   const player = car();
@@ -188,7 +245,7 @@ export function createScene(canvas) {
   let followX = 0;
   let previousGame;
   const active = new Set();
-  return (game, elapsed, previous, blend, impact) => {
+  function draw(game, elapsed, previous, blend, impact) {
     const x = THREE.MathUtils.lerp(previous.x, game.x, blend);
     const distance = THREE.MathUtils.lerp(previous.distance, game.distance, blend);
     const steer = THREE.MathUtils.lerp(previous.steer, game.steer, blend);
@@ -205,6 +262,7 @@ export function createScene(canvas) {
     camera.position.set(followX, 2.55 + recoil * 0.08, setback + recoil * 0.24);
     camera.lookAt(followX, 0.65, -14);
     asphalt.offset.y = (distance % 8) / 8;
+    grass.offset.y = (distance % 16) / 16;
     track.position.z = distance % 8;
     scenery.position.z = distance % SCENERY_PERIOD;
 
@@ -226,5 +284,18 @@ export function createScene(canvas) {
       traffic.get(obstacle.id).position.set(obstacle.x, 0, z);
     }
     renderer.render(scene, camera);
+  }
+  draw.setAppearance = (environment, paint) => {
+    const palette = environments[environment];
+    scene.fog.color.setHex(palette.fog);
+    sky.color.setHex(palette.sky);
+    sky.groundColor.setHex(palette.ground);
+    sky.intensity = palette.fill;
+    sun.color.setHex(palette.sun);
+    sun.position.set(-19, palette.elevation, 6);
+    player.userData.paint.color.setHex(paints[paint]);
+    document.body.dataset.environment = environment;
   };
+  draw.setAppearance('daytime', 'orange');
+  return draw;
 }

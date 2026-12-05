@@ -3,6 +3,7 @@
   "traffic": {
     "light": { "gap": 32, "spawnInterval": 0.9, "minSpeed": 19, "maxSpeed": 29 },
     "medium":  { "gap": 24, "spawnInterval": 0.55, "minSpeed": 17, "maxSpeed": 27 },
-    "heavy": { "gap": 21, "spawnInterval": 0.36, "minSpeed": 20, "maxSpeed": 32, "queueGap": 3 }
+    "heavy": { "gap": 21, "spawnInterval": 0.36, "minSpeed": 20, "maxSpeed": 32, "queueGap": 3 },
+    "extreme": { "gap": 18, "spawnInterval": 0.25, "minSpeed": 24, "maxSpeed": 32, "queueGap": 2 }
   }
 }

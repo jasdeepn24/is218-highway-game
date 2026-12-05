@@ -1,0 +1,13 @@
+.pad-cursor {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid white;
+  background: #151921bf;
+  box-shadow: 0 0 0 1px #151921;
+}
+.pad-hover { outline: 3px solid #ffdc9f !important; outline-offset: 3px; }

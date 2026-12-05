@@ -65,7 +65,8 @@ export function step(game, input, dt, random = Math.random) {
   dt = Math.min(dt, game.duration - game.elapsed);
   const previousX = game.x;
   const speedRatio = game.speed / game.maxSpeed;
-  const acceleration = input.brake ? -39 : input.accelerate ? 24 - 6 * speedRatio : -3.6;
+  const acceleration = input.brake ? -3.6 - 35.4 * input.brake
+    : input.accelerate ? (24 - 6 * speedRatio) * input.accelerate : -3.6;
   game.speed = Math.max(0, Math.min(game.maxSpeed, game.speed + acceleration * dt));
   const steer = input.steer || 0;
   // Ease into a hold, shed lateral speed quickly on release or reversal.

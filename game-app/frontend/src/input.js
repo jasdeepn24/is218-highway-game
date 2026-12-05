@@ -3,11 +3,12 @@ export function keyboard(onPause) {
   let pendingTap = 0;
   const controls = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyP', 'Escape']);
   window.addEventListener('keydown', event => {
-    if (!controls.has(event.code) || event.target?.tagName === 'SELECT') return;
+    if (!controls.has(event.code) || event.target?.tagName === 'SELECT' || event.target?.closest?.('dialog[open]')) return;
     event.preventDefault();
     if (event.code === 'KeyP' || event.code === 'Escape') {
       if (!event.repeat) onPause();
     } else {
+      if (event.repeat && !held.has(event.code)) return;
       held.add(event.code);
       if (!event.repeat) {
         if (event.code === 'KeyA' || event.code === 'ArrowLeft') pendingTap = -1;
