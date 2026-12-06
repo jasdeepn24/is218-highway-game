@@ -27,7 +27,7 @@
     </div>
   </nav>
 </header>
-<p class="shell controller-help"><span id="pad-status" role="status">Press a controller button to activate</span> · Left stick point · Right stick scroll · D-pad move · A select · B back</p>
+<p class="shell controller-help"><span id="pad-status" role="status">Press a controller button to activate</span> · Left stick point · Right stick scroll · D-pad move · A select · B back{% if request.endpoint in ['login_view', 'register', 'account'] %} · A on a text field opens the on-screen keyboard{% endif %}</p>
 <main class="shell main" id="main" tabindex="-1">
   {% for message in get_flashed_messages() %}<p class="notice success" role="status">{{ message }}</p>{% endfor %}
   {% block content %}{% endblock %}

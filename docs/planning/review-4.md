@@ -116,7 +116,7 @@ The homepage, dashboard and forms now detect the controller on each page. A visi
 
 44 frontend tests, 68 Flask tests and both production builds passed. The game build retained its bundle-size warning. A Chrome fixture exercised the rendered menus and page transitions using simulated controller input and mocked run responses. The owner’s account was used only for read-only navigation. The physical retest still needs to cover menu focus, held A during navigation, cancellation, disconnect/reconnect and a saved race on the actual Mac. [Controller test steps and evidence](/research/controllers)
 
-## Extreme traffic playtest build
+## Earlier Extreme traffic playtest build
 
 Extreme uses the shared lane assignment, queue spacing and swept collision checks. Its 18 m minimum applies across lanes, even when one car catches another. Opening traffic spawns at least 40 m ahead and later arrivals at least 113 m ahead. Current timed tickets accept Extreme. Older tickets retain the difficulty labels from their version, and SQLite already stores difficulty as text.
 
@@ -161,9 +161,80 @@ The December 5 verification ran on the local Review 4 branch. All 51 frontend te
 
 The walkthrough used simulated Gamepad API inputs in Chrome. The owner’s earlier physical driving feedback is recorded separately. Cursor precision, stick drift, scrolling comfort and Bluetooth reconnect behavior still need the Xbox One S playtest. [Mappings and Mac playtest steps](/research/controllers)
 
+## Xbox on-screen keyboard {#xbox-on-screen-keyboard}
+
+**Implemented locally · Xbox retest pending.** The existing Xbox menu controls support focus and pointer navigation. In the owner's physical Xbox One S playtest, sign-in and account creation still required the computer keyboard for text entry. Earlier Chrome verification covered menu navigation and ordinary typing. The original acceptance checks follow.
+
+**Player story.** As a player using an Xbox One S controller in Chrome on Mac, I want to register, sign in, and update my account without reaching for the computer keyboard.
+
+**Technical approach.** Add one shared keyboard dialog for eligible fields on the existing Flask login, registration, and account settings pages. Open it with A on a focused or pointed-at field. Reuse the standard-mapping Gamepad API reader, button-edge handling, and virtual cursor. Use a labeled dialog with native buttons and visible focus. Offer lowercase and uppercase ASCII letters, digits, printable ASCII punctuation, space, Backspace, Done, and Cancel. The native input remains available for existing credentials and names containing other characters. Move between keys with the D-pad or point with the left stick. A activates a key. B or Escape cancels and restores field focus. Done applies the edit and restores focus. Submission stays a separate action on the existing form button.
+
+Keep credentials in the page's transient form/edit state. Password inputs and any edit preview must stay masked, including for assistive technology. Clear the temporary edit when the dialog closes, and keep credentials out of URLs, logs, telemetry, and browser storage. Use the existing field rules, validation, account routes, session handling, and password-change flow. Ordinary browser typing and mouse interaction remain available.
+
+| ID | Acceptance check |
+| --- | --- |
+| KB1 | With a physical Xbox One S in Mac Chrome, complete registration, sign-in, display-name update, and password change. Sign in again with the new password. Use dummy credentials in recorded evidence. |
+| KB2 | With both D-pad and left-stick pointer, enter mixed-case text and exercise digits, symbols, space and Backspace. Verify all printable ASCII keys are reachable, including underscore for usernames and punctuation for passwords and display names. Existing values containing other characters remain editable with native input. One A press produces one action. |
+| KB3 | Done applies the edited value without submitting. B and Escape discard unapplied edits. Each close returns focus to the opening field. Disconnect/reconnect and held A cause zero unintended edits or submissions. |
+| KB4 | Verify password masking throughout, including the keyboard preview and accessible announcements. Review storage, URLs and logging for zero captured credentials. Confirm invalid credentials and invalid edits still trigger the existing validation and errors. |
+| KB5 | Check named controls, visible focus, Tab/Shift+Tab containment while open, Escape, and focus return. With a mouse and physical keyboard, direct entry, autofill where available, and normal form submission still work. |
+
+## Improved Extreme traffic {#improved-extreme-traffic}
+
+**Implemented locally · Xbox retest pending.** Extreme already exists. The earlier 100-seed comparison measured density and completion with a driver that steered. The owner later reported that holding full acceleration still felt too forgiving in physical play. The matched baseline and results appear below.
+
+**Player story.** As an Extreme driver, I want believable traffic that forces me to plan overtakes or slow down, with enough warning and room to react.
+
+**Technical approach.** Capture the current Extreme baseline before editing. Keep the current driving controls, scoring, 60-second challenge, collision rules and renderer. Scope traffic generation changes to Extreme. Try staggered groups across lanes with varied speeds and readable gaps, including slower vehicles that can be followed safely or overtaken through an adjacent gap. Validate spacing against vehicle dimensions and closing speed. Bound spawn attempts and active vehicles. Reject a pattern when it would leave an attentive player without a feasible brake or lane-change path. Preserve the Light, Medium and Heavy presets and behavior. Keep existing saved scores, ownership, difficulty labels and result handling compatible.
+
+The approved targets follow. Run before and after on the same 100 fixed seeds, starting each test from the same game state and at the same simulation step. Record the baseline before tuning. Use the same viewport and browser conditions for the separate frame-time comparison.
+
+| ID | Acceptance check |
+| --- | --- |
+| EX1 | With full acceleration, zero steering and zero braking from the normal centered start, finish at most 50 of 100 runs and reduce the finish count by at least 20 runs if baseline allows. If baseline finishes fewer than 20 runs, halve its finish count, rounded down, and compare a full-throttle driver that can steer as a second measure. Log counts and seeds. |
+| EX2 | In at least 90 of 100 seeds, observe a slower lead vehicle that full throttle would catch and either a viable adjacent opening or room to brake and follow. Check the new encounters for cross-lane overlap, same-lane spacing, and a response window of at least 1.0 second from first readable approach at 180 km/h before action is required. Validate a route using normal steering/braking and visible traffic, including a scripted driver with a 1.0-second delay that finishes at least 95 of 100 seeds. Investigate every failure and fix any forced collision. |
+| EX3 | For Light, Medium and Heavy, compare preset values and seeded vehicle sequences against baseline. Require identical results. Complete and save a new Extreme run and confirm earlier scores, labels and ownership still work. |
+| EX4 | On the same Mac and Chrome setup, compare three full 60-second driving samples per build at the same viewport, pixel ratio, inputs and seeds. Record frame-time median, p95, active-vehicle peaks and draw calls. Target p95 within 10% of baseline and verify the active-vehicle cap. Play three Extreme runs with the Xbox One S and record braking, overtaking, visibility and any surprise collisions. |
+
+## Planned implementation and handoff
+
+[Issue #7](https://github.com/jasdeepn24/is218-highway-game/issues/7) tracks both stages. The account journey passed in Chrome before traffic tuning began. Keep the issue open for owner playtesting and link the changes when approved for commit.
+
+### Local verification for issue #7
+
+**Keyboard (KB1–KB5).** Chrome on Mac used a simulated standard controller and a temporary Flask database. Registration, sign-in, display-name persistence, password change and sign-in with the new password passed. The expanded rerun passed with D-pad key selection and left-stick cursor activation. The fixture checks 95 printable ASCII characters across the layouts, mixed entry, Backspace, B, Done, focus return and reconnect with A held. Chrome exposed bullets in the accessibility tree for password edits. The draft is cleared on close. The keyboard has no storage, logging or network calls. Existing form validation, CSRF and ownership tests passed. See [controller checks](/research/controllers#account-text-entry) for the test procedure and hardware gaps.
+
+**Extreme (EX1–EX3).** Run `node game-app/frontend/scripts/extreme-check.mjs` from the repository root. An optional file URL selects a saved simulation with its matching rules. Both versions used the existing linear congruential generator, seeds 1–100, centered starts and 1/60 s ticks. The original single-car pattern is recorded above. Revised Extreme inserts two cars in different lanes 7 m apart, with at least 30 m between groups, alternating openings and group speeds of 18–30 m/s. The first pair starts 65 and 72 m ahead. Later pairs start at least 113 m away and must fit together inside the 156 m horizon. Each attempt inserts both or waits. The cap is 11 vehicles.
+
+| Matched Extreme checks | Baseline | Revised |
+| --- | ---: | ---: |
+| Full throttle, centered, finishes | 0/100 | 0/100 |
+| Full throttle, start steering at 31 m, finishes | 100/100 | 0/100 |
+| Delayed driver with brakes, finishes | 100/100 | 100/100 |
+| Delayed runs with a catchable lead and braking room | 100/100 | 100/100 |
+| Mean cars ahead within 105 m, delayed driver | 4.36 | 4.74 |
+| Mean seconds braking, delayed driver | 20.22 | 20.46 |
+| Minimum calculated time before braking at 180 km/h | 1.14 s | 1.52 s |
+
+EX1 used the low-baseline rule because the centered driver already had zero finishes. The late steering policy waits too long to cross two lanes when the opening switches sides. All revised seeds had a successful route with a driver that waits one second after each car enters the 105 m observation range, estimates speed from movement, and brakes or takes a clear adjacent lane. An initial driver incorrectly trusted desired speeds while cars queued and finished only 25/100 on each version. Rerunning both with observed speeds resolved all delayed-driver failures. The reaction estimate subtracts 3.2 m collision depth and relative braking distance at 39 m/s². Actual visibility and human reaction still need playtesting. The simulation does not establish that every approach is recoverable. The minimum measured same-lane gap was 30 m. Light, Medium and Heavy retained identical preset values and SHA-256 hashes of every frame's vehicle list over 100 seeds each. Flask tests saved a new Extreme result and verified labels, legacy history and account isolation.
+
+**Rendering (EX4).** Three 60-second Daytime samples per version in Mac Chrome, 1960 × 871 CSS pixels at DPR 1.5, each completed 3,600 simulation steps. A separate scene fixture used the same full-throttle steering target halfway between lanes to keep rendering for the entire minute. The existing collision widths permit this precise line. It is an artificial benchmark route and a limitation of the challenge. The benchmark excludes account and HUD work.
+
+| Seed | Baseline p95 | Revised p95 | Baseline / revised peak draw calls |
+| --- | ---: | ---: | ---: |
+| 1 | 17.5 ms | 17.6 ms | 95 / 103 |
+| 42 | 17.7 ms | 17.5 ms | 95 / 102 |
+| 100 | 17.6 ms | 17.3 ms | 95 / 103 |
+
+All six traces had a 16.7 ms median frame interval, 86 median draw calls and 10 peak vehicles. Each p95 stayed within the 10% target. The broader simulation reached 11 vehicles. Three physical Xbox runs remain open. Record braking, lane changes, readable openings, any surprise impact and the saved result.
+
+**Regression checks.** 52 frontend tests and 69 Flask tests passed. The game production build passed with Vite's large-chunk warning. The VitePress build and `git diff --check` passed. In Chrome, Shift+Tab wrapped from 1 to Done, Tab returned to 1, Escape restored Username focus and Tab advanced to Password after direct entry. Autofill and screen-reader speech still need a manual check.
+
+The [future roadmap](/planning/roadmap#future-roadmap) covers ideas outside these two improvements.
+
 ## Evidence and next steps
 
 1. **Local checks.** Run frontend Vitest and the Vite production build from `game-app/frontend`, pytest from `game-app`, and the VitePress build at the root. The regression suite covers traffic spacing/density, collision and pause, timed completion, invalid scores, legacy migration, privacy, duplicate saves and account maintenance.
 2. **Owner and peer playtests.** Compare the four settings at full speed on the same Mac. Test sustained steering, braking beside a truck, a deliberate impact, pause/resume, replay, and finding each difficulty in private history after signing back in. Check keyboard focus on the selector, 200% zoom, narrow layout and visible save errors. Record browser, viewport, pixel ratio, median/p95 frame time and draw calls from a warmed 60-second trace, especially on Heavy. Ask a classmate which change in traffic they actually noticed. Link the observation, decision, fix and retry. Earlier issue #2 is historical feedback.
-3. **Next feature after stability: Endless Survival.** Reuse the shared preset catalog and simulation. Count active time upward, save once on collision and let pause suspend the run. Before enabling Survival, define a renewable server ticket, longer score storage bounds, pause/session expiry and recovery on network failure. Test a run longer than five minutes, bounded vehicle count and save/retry. Survival is pending.
+3. **Future features.** See the [future roadmap](/planning/roadmap#future-roadmap) for Endless Survival and other ideas beyond the planned Review 4 improvements.
 4. **Later work.** Test physical Xbox/PlayStation controllers with shared keyboard/controller commands and disconnect handling. Keep the local setup guide, tested revision, measurements and reviewer evidence together for handoff. [Setup guide](https://github.com/jasdeepn24/is218-highway-game-research/tree/main/game-app) · [Hardware procedure](/research/controllers)

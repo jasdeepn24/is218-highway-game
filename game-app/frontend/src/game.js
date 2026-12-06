@@ -43,6 +43,27 @@ function spawnTraffic(game, z, random) {
   return true;
 }
 
+// A staggered pair occupies two lanes. Keep a full passing gap to the
+// next pair and enough horizon to insert both cars together.
+function spawnPair(game, preset, random) {
+  if (game.obstacles.length + 2 > preset.maxVehicles) return false;
+  const first = game.nextId === 0;
+  const rear = first ? -65 : Math.min(-113 - random() * 8,
+    (game.obstacles[0]?.z ?? 0) - preset.gap - random() * preset.queueGap);
+  const front = rear - preset.pairOffset;
+  if (front <= TRAFFIC_HORIZON) return false;
+  const openings = LANES.filter(x => x !== game.lastLane);
+  const opening = openings[Math.floor(random() * openings.length)];
+  const occupied = LANES.filter(x => x !== opening);
+  if (random() < 0.5) occupied.reverse();
+  const speed = preset.minSpeed + random() * (preset.maxSpeed - preset.minSpeed);
+  game.obstacles.unshift(
+    { id: game.nextId++, x: occupied[0], z: front, speed },
+    { id: game.nextId++, x: occupied[1], z: rear, speed, paired: true });
+  game.lastLane = opening;
+  return true;
+}
+
 function hitsPlayer(car, previousZ, previousX, currentX) {
   const low = Math.min(previousZ, car.z);
   const high = Math.max(previousZ, car.z);
@@ -84,9 +105,12 @@ export function step(game, input, dt, random = Math.random) {
   const preset = TRAFFIC[game.traffic];
   // Cars are ordered front to back. Limit closing distance to leave a passing corridor.
   let leaderZ = -Infinity;
+  let leaderId;
   for (const car of game.obstacles) {
     const previousZ = car.z;
-    car.z = Math.max(previousZ + traveled - car.speed * dt, leaderZ + preset.gap);
+    const gap = car.paired && leaderId === car.id - 1 ? preset.pairOffset : preset.gap;
+    car.z = Math.max(previousZ + traveled - car.speed * dt, leaderZ + gap);
+    leaderId = car.id;
     leaderZ = car.z;
     if (hitsPlayer(car, previousZ, previousX, game.x)) {
       game.status = 'over';
@@ -104,7 +128,9 @@ export function step(game, input, dt, random = Math.random) {
 
   game.spawnIn -= dt;
   if (game.spawnIn > 0) return;
-  if (game.nextId === 0) {
+  if (preset.pairOffset) {
+    game.spawnIn = spawnPair(game, preset, random) ? preset.spawnInterval : 0.18;
+  } else if (game.nextId === 0) {
     let z = -40 - random() * 6;
     for (let i = 0; i < LANES.length; i++) {
       spawnTraffic(game, z, random);

@@ -49,6 +49,14 @@ Traffic, Environment and Car Color retain their native selects for mouse and key
 
 **Chrome DOM checks with simulated Xbox input.** Freshly rendered Flask pages and the production game ran in a disposable browser fixture. The test used standard button samples, fixture page links and mocked API replies, including one shortened timed ticket. It exercised Play Now, each selector, pause, cancel, restart, resume, replay, My Results, Play Game, held A on reentry and confirmed exit to the dashboard. A separate check followed the running app’s real Play Now and My Results links and changed the native selectors. The browser checks did not write a result to the owner’s account.
 
+### Account text entry {#account-text-entry}
+
+The owner's physical playtest identified a gap between navigating account pages with the Xbox One S and entering text. The login, registration and account settings pages now share a native modal. Focus a field with the D-pad or point at it with the left stick and press A. Move through the rows with the D-pad or use the cursor. A selects a key. Shift toggles case, Symbols switches layouts, and Backspace removes the last character. Done applies the draft to the field. B, Cancel or Escape discards it. Choose the form button separately to submit. Mouse and physical keyboard users can still edit the original inputs, including non-ASCII characters.
+
+**Automated Chrome check.** From `game-app`, run `PYTHONPATH=. .venv/bin/python tests/browser/keyboard-server.py` and open `http://127.0.0.1:5197/register` in a fresh foreground tab. The fixture uses dummy credentials and a temporary database. Restart it for each fresh test. It supplies simulated controller samples and focuses the designated form fields and submit buttons. Check for “PASS · keyboard journey” on the dashboard after password rotation. Chrome showed a masked edit in the accessibility tree. Flask checks cover validation, CSRF and session invalidation.
+
+**Physical follow-up.** Register a disposable user with an underscore and a mixed-case password of at least 12 characters including a symbol and digit. Try both navigation methods, cancel an edit and reconnect with A held. Confirm the field stays unchanged until Done. Sign in, edit the display name, change the password and sign in again. Verify autofill and screen-reader behavior on the intended Mac setup. Then drive three Extreme runs and check the result label.  Check controller-only entry and ordinary keyboard/mouse operation separately. Record Mac and Chrome versions, input method, focus restoration, and disconnect behavior with dummy credentials. See the [keyboard specification and acceptance checks](/planning/review-4#xbox-on-screen-keyboard).
+
 ## Historical research plan (Reviews 1–3)
 
 The sections below record the proposal and test matrix before controller implementation.

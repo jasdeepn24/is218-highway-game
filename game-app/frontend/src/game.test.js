@@ -1,3 +1,4 @@
+import { drive } from '../scripts/traffic-driver.mjs';
 import { describe, it, expect } from 'vitest';
 import { createGame, step, togglePause, DURATION, MAX_SPEED, ROAD_LIMIT, TRAFFIC } from './game.js';
 const running = () => ({ ...createGame(), status: 'running', spawnIn: 100 });
@@ -163,7 +164,7 @@ it('preserves the three existing traffic presets', () => {
 
 it('orders traffic density across 100 matched seeds while preserving passing space', () => {
   const means = [];
-  for (const [traffic, minimumGap] of [['light', 32], ['medium', 24], ['heavy', 21], ['extreme', 18]]) {
+  for (const [traffic, minimumGap] of [['light', 32], ['medium', 24], ['heavy', 21]]) {
     let nearbyCars = 0;
     let peakCars = 0;
     let laneChanges = 0;
@@ -207,8 +208,7 @@ it('orders traffic density across 100 matched seeds while preserving passing spa
   }
   expect(means[1]).toBeGreaterThan(means[0] * 1.15);
   expect(means[2]).toBeGreaterThan(means[1] * 1.15);
-  expect(means[3]).toBeGreaterThan(means[2] * 1.15);
-  console.info('Mean cars in the next 105 m (Light, Medium, Heavy, Extreme):', means.map(n => n.toFixed(2)).join(', '));
+  console.info('Mean cars in the next 105 m (Light, Medium, Heavy):', means.map(n => n.toFixed(2)).join(', '));
 });
 
 it('ramps a steering tap, settles after release, and reverses promptly at 180 km/h', () => {
@@ -244,4 +244,25 @@ it.each([false, true])('Heavy opening: braking-free escape with steering=%s', st
   for (let i = 0; i < 75; i++) step(game, { accelerate: true, steer: steer && game.x > -3.5 ? -1 : 0 }, 1 / 60);
   expect(game.status).toBe(steer ? 'running' : 'over');
   if (!steer) expect(game.reason).toBe('collision');
+});
+
+it('keeps Extreme passable after a one-second delay across 100 fixed seeds', () => {
+  let encounters = 0, brakingRuns = 0, finished = 0, fixedFinishes = 0, steeringFinishes = 0;
+  for (let seed = 1; seed <= 100; seed++) {
+    const result = drive({ createGame, step }, 'extreme', seed, 'delayed');
+    encounters += Number(result.encounter);
+    brakingRuns += Number(result.brakes > 0);
+    finished += Number(result.finished);
+    fixedFinishes += Number(drive({ createGame, step }, 'extreme', seed, 'fixed').finished);
+    steeringFinishes += Number(drive({ createGame, step }, 'extreme', seed, 'steer').finished);
+    expect(result.minWindow).toBeGreaterThanOrEqual(1);
+    expect(result.minGap).toBeGreaterThanOrEqual(7 - 1e-8);
+    expect(result.sameLaneGap).toBeGreaterThanOrEqual(30 - 1e-8);
+    expect(result.peak).toBeLessThanOrEqual(11);
+  }
+  expect(encounters).toBeGreaterThanOrEqual(90);
+  expect(brakingRuns).toBeGreaterThanOrEqual(90);
+  expect(finished).toBeGreaterThanOrEqual(95);
+  expect(fixedFinishes).toBe(0);
+  expect(steeringFinishes).toBeLessThan(100);
 });

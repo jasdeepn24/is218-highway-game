@@ -151,3 +151,28 @@ h1 + .notice { margin-top: 1rem; }
 
 .controller-help { padding-block: 1rem; font-size: .875rem; }
 .controller-focus :focus { outline: 3px solid #ffdc9f; outline-offset: 4px; }
+
+.account-keyboard {
+  width: min(36rem, 96vw);
+  max-height: 90vh;
+  padding: clamp(.5rem, 2vw, 1.25rem);
+  background: #182231;
+  color: #fff;
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+}
+.account-keyboard::backdrop { background: #070b13bf; }
+.account-keyboard p { min-height: 1.5em; overflow-wrap: anywhere; white-space: pre-wrap; }
+.key-row { display: flex; justify-content: center; gap: .2rem; margin-block: .35rem; }
+.key-row button {
+  min-width: 0;
+  flex: 1;
+  padding: .55rem 0;
+  border: 1px solid #748295;
+  border-radius: .3rem;
+  color: white;
+  background: #243244;
+  font: inherit;
+}
+.key-row button[aria-pressed=true] { background: #655022; }
+.key-row button:focus { outline: 3px solid #ffdc9f; z-index: 1; }
