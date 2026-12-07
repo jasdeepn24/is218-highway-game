@@ -6,6 +6,7 @@ export default defineConfig({
   lang: 'en-US',
   themeConfig: {
     nav: [
+      { text: 'Review 4', link: '/planning/review-4' },
       { text: 'Research', link: '/research/overview' },
       { text: 'Engineering plan', link: '/planning/engineering-plan' },
       { text: 'Integrated Build', link: '/planning/integrated-build' },
@@ -25,6 +26,7 @@ export default defineConfig({
         { text: 'Source library', link: '/research/sources' }
       ]},
       { text: 'Plan the project', items: [
+        { text: 'Review 4 specification', link: '/planning/review-4' },
         { text: 'Engineering plan', link: '/planning/engineering-plan' },
         { text: 'Roadmap', link: '/planning/roadmap' },
         { text: 'Game specification', link: '/planning/specification' },

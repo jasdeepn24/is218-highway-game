@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { saveRun } from './api.js';
+import { saveRun, startRun } from './api.js';
 const ticket = { id: 'run-1', userId: 1 };
 const result = { score: 75, elapsed_seconds: 5, reason: 'collision' };
 const response = (status, data) => ({ ok: status < 400, status, json: async () => data });
@@ -30,4 +30,14 @@ it('shows unauthorized and conflicting-result failures instead of claiming a sav
     .mockResolvedValueOnce(response(409, {}))
     .mockResolvedValueOnce(response(200, { completed_at: 123, score: 99 }));
   await expect(saveRun(ticket, result)).rejects.toThrow('different result');
+});
+
+it('starts the selected traffic on a fresh timed ticket', async () => {
+  const session = { csrf_token: 'token', user_id: 1 };
+  const fetch = vi.fn().mockResolvedValueOnce(response(200, session))
+    .mockResolvedValueOnce(response(200, session))
+    .mockResolvedValueOnce(response(201, { id: 'run-2', mode: 'timed60-v2', traffic: 'heavy', duration_seconds: 60, max_speed: 50 }));
+  vi.stubGlobal('fetch', fetch);
+  expect(await startRun('heavy')).toMatchObject({ traffic: 'heavy', duration_seconds: 60, userId: 1 });
+  expect(JSON.parse(fetch.mock.calls[2][1].body)).toEqual({ restart: true, mode: 'timed60-v2', traffic: 'heavy' });
 });

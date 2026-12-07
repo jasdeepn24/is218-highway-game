@@ -1,0 +1,13 @@
+{% macro render(field, help=None) %}
+<div class="field">
+  {{ field.label }}
+  {% set descriptions = (field.id ~ '-hint' if help else '') ~ (' ' ~ field.id ~ '-errors' if field.errors else '') %}
+  {{ field(required=true, aria_invalid='true' if field.errors else none, aria_describedby=descriptions|trim or none, **kwargs) }}
+  {% if help %}<p class="hint" id="{{ field.id }}-hint">{{ help }}</p>{% endif %}
+  {% if field.errors %}
+  <ul class="field-errors" id="{{ field.id }}-errors" role="alert">
+    {% for error in field.errors %}<li>{{ error }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+</div>
+{% endmacro %}

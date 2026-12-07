@@ -1,5 +1,7 @@
 # Graphics, physics, and traffic
 
+For the December 6 scope and current implementation status, see the [Review 4 specification](/planning/review-4). The material below records the earlier plan.
+
 **Research and proposed design only.** Three.js is selected. No game systems have been implemented.
 
 ## Realistic-looking graphics
@@ -33,3 +35,7 @@ Provisional goal: 60 FPS at 1280 × 720 on the user's Mac, with a lower-quality 
 ## Controls and feedback
 
 Keyboard and Bluetooth Xbox/PlayStation controller support are required. Read the [controller research](/research/controllers) for mappings and device tests. Keep pause, mute, replay, and clear controls. A readable HUD and visual crash feedback must work without audio.
+
+## Review 4 traffic density
+
+Extreme reduces the minimum longitudinal gap from Heavy’s 21 m to 18 m. Across the same 100 seeds, it put about 21% more traffic within 105 m of the player. The scripted driver finished each run through normal steering inputs. The [Review 4 comparison](/planning/review-4#extreme-traffic-playtest-build) records the lane changes, active vehicle counts and Chrome rendering measurements.

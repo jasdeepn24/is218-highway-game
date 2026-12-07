@@ -1,3 +1,4 @@
+import json
 import os
 import math
 import secrets
@@ -16,6 +17,14 @@ from wtforms import PasswordField, StringField
 from wtforms.validators import InputRequired, Length, Regexp
 
 from .db import close_db, get_db, init_db
+
+
+CATALOG = json.loads(Path(__file__).with_name('rules.json').read_text())
+MODE_RULES = {
+    'legacy20': {'duration_seconds': 20, 'max_speed': 40},
+    'timed60': CATALOG['timed60'],
+    'timed60-v2': CATALOG['timed60'],
+}
 
 
 class Credentials(FlaskForm):
@@ -101,7 +110,13 @@ def create_app(test_config=None):
 
     @app.get('/')
     def index():
-        return render_template('index.html')
+        best_score = None
+        if current_user.is_authenticated:
+            best_score = get_db().execute(
+                'SELECT MAX(score) FROM runs WHERE user_id = ? AND completed_at IS NOT NULL',
+                (current_user.id,),
+            ).fetchone()[0]
+        return render_template('index.html', best_score=best_score)
 
     frontend = Path(app.config.get('FRONTEND_DIST', Path(app.root_path).parent / 'frontend' / 'dist'))
 
@@ -161,7 +176,7 @@ def create_app(test_config=None):
     @login_required
     def dashboard():
         runs = get_db().execute(
-            """SELECT id, score, datetime(completed_at, 'unixepoch') AS saved_at
+            """SELECT id, score, mode, traffic, datetime(completed_at, 'unixepoch') AS saved_at
                FROM runs WHERE user_id = ? AND completed_at IS NOT NULL
                ORDER BY completed_at DESC, id DESC""",
             (current_user.id,),
@@ -232,15 +247,33 @@ def create_app(test_config=None):
     def start_run():
         now = time.time()
         db = get_db()
+        options = request.get_json(silent=True) if request.get_data() else {}
+        if (not isinstance(options, dict) or set(options) - {'restart', 'mode', 'traffic'}
+                or type(options.get('restart', False)) is not bool
+                or options.get('mode', 'timed60-v2') not in ('timed60', 'timed60-v2')
+                or options.get('traffic', 'medium') not in tuple(CATALOG['traffic'])):
+            return jsonify(error='Choose Light, Medium, Heavy or Extreme for the 60-Second Challenge'), 400
+        if options.get('mode') == 'timed60' and options.get('traffic') == 'extreme':
+            return jsonify(error='Extreme requires the current 60-Second Challenge'), 400
         # Repeated start requests return the same pending ticket; expired tickets are discarded.
         with db:
             # Explicit new-game action abandons an unfinished ticket (including another tab).
-            if request.get_json(silent=True) == {'restart': True}:
+            if options.get('restart'):
                 db.execute('DELETE FROM runs WHERE user_id = ? AND completed_at IS NULL', (current_user.id,))
             db.execute('DELETE FROM runs WHERE user_id = ? AND completed_at IS NULL AND started_at < ?', (current_user.id, now - 300))
-            db.execute('INSERT OR IGNORE INTO runs(id, user_id, started_at) VALUES (?, ?, ?)', (str(uuid4()), current_user.id, now))
+            db.execute('INSERT OR IGNORE INTO runs(id, user_id, started_at, mode, traffic) VALUES (?, ?, ?, ?, ?)',
+                       (str(uuid4()), current_user.id, now, options.get('mode', 'timed60-v2'), options.get('traffic', 'medium')))
             row = db.execute('SELECT * FROM runs WHERE user_id = ? AND completed_at IS NULL', (current_user.id,)).fetchone()
-        return jsonify(id=row['id'], duration_seconds=20, expires_at=row['started_at'] + 300), 201
+        return jsonify(id=row['id'], mode=row['mode'], traffic=row['traffic'], **MODE_RULES[row['mode']], expires_at=row['started_at'] + 300), 201
+
+    @app.post('/api/runs/<run_id>/abandon')
+    @login_required
+    def abandon_run(run_id):
+        db = get_db()
+        with db:
+            db.execute('DELETE FROM runs WHERE id = ? AND user_id = ? AND completed_at IS NULL',
+                       (run_id, current_user.id))
+        return jsonify(abandoned=True)
 
     @app.get('/api/runs')
     @login_required
@@ -270,12 +303,14 @@ def create_app(test_config=None):
         elapsed = data['elapsed_seconds']
         score = data['score']
         reason = data['reason']
-        if (type(elapsed) not in (int, float) or not 0 < elapsed <= 20
+        rules = MODE_RULES[row['mode']]
+        duration = rules['duration_seconds']
+        if (type(elapsed) not in (int, float) or not 0 < elapsed <= duration
                 or not math.isfinite(elapsed) or type(score) is not int
-                or not 0 <= score <= math.floor(40 * elapsed)
+                or not 0 <= score <= math.floor(rules['max_speed'] * elapsed)
                 or reason not in ('collision', 'finished')
-                or (reason == 'finished' and elapsed != 20)):
-            return jsonify(error='Invalid duration, end reason, or score (maximum 40 points per active second)'), 400
+                or (reason == 'finished' and elapsed != duration)):
+            return jsonify(error='Invalid duration, end reason, or score for this run'), 400
         if row['completed_at'] is not None:
             return jsonify(error='Run already completed'), 409
         now = time.time()

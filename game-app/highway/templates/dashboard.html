@@ -1,28 +1,45 @@
 {% extends 'base.html' %}
+{% block title %}My results · Highway Racing{% endblock %}
 {% macro results(runs) %}
-<ul>
-{% for run in runs %}
-  <li>Score: {{ run.score }} · {{ run.saved_at }} UTC · Run {{ run.id }}</li>
-{% endfor %}
-</ul>
+<ol class="runs">
+  {% for run in runs %}
+  <li class="run">
+    <div class="score"><span class="caption">Score</span><strong>{{ run.score }}</strong></div>
+    <div>
+      <strong>{{ 'Legacy 20-second run' if run.mode == 'legacy20' else '60-Second Challenge' }}</strong>
+      {% if run.mode != 'legacy20' %}
+      <div class="run-meta">{{ run.traffic|capitalize }} traffic <span>({{ 'original presets' if run.mode == 'timed60' else 'revised presets' }})</span></div>
+      {% endif %}
+    </div>
+    <time datetime="{{ run.saved_at|replace(' ', 'T') }}Z">{{ run.saved_at[:10] }} <span>{{ run.saved_at[11:16] }} UTC</span></time>
+  </li>
+  {% endfor %}
+</ol>
 {% endmacro %}
 {% block content %}
-<h1>{{ current_user.display_name }}’s results</h1>
-<p><a href="{{ url_for('play') }}">Play highway game</a> · <a href="{{ url_for('account') }}">Account settings</a></p>
-<dl>
-  <dt>Total runs</dt><dd>{{ total_runs }}</dd>
-  <dt>Best score</dt><dd>{{ best_score if best_score is not none else '—' }}</dd>
+<div class="page-heading">
+  <h1>{{ current_user.display_name }}’s results</h1>
+  <a data-controller-primary class="button" href="{{ url_for('play') }}">Play game <span aria-hidden="true">→</span></a>
+</div>
+<dl class="stats">
+  <div class="card stat"><dt>Total runs</dt><dd>{{ total_runs }}</dd></div>
+  <div class="card stat best"><dt>Best score</dt><dd>{{ best_score if best_score is not none else '—' }}</dd></div>
 </dl>
-<h2>Recent results</h2>
-{% if recent_runs %}
-  {{ results(recent_runs) }}
-  {% if earlier_runs %}
+<section class="card history" aria-labelledby="recent-heading">
+  <h2 id="recent-heading">Recent results</h2>
+  {% if recent_runs %}
+    {{ results(recent_runs) }}
+    {% if earlier_runs %}
     <details>
-      <summary>Earlier results</summary>
+      <summary>Earlier results <span class="caption">({{ earlier_runs|length }})</span></summary>
       {{ results(earlier_runs) }}
     </details>
+    {% endif %}
+  {% else %}
+    <div class="empty">
+      <strong>No completed runs yet.</strong>
+      <p>Your first saved score will appear here after you play.</p>
+    </div>
   {% endif %}
-{% else %}
-  <p>No completed runs yet. Play a run to see your first score here.</p>
-{% endif %}
+</section>
 {% endblock %}

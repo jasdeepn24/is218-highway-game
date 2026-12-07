@@ -31,19 +31,19 @@ After frontend edits, rerun `npm run build` and reload `/play/`.
 
 1. Register a new username (3–32 ASCII letters, digits, underscores) and password
    (12–128 characters). Sign in with that account.
-2. Select **Play highway game**, then **Start driving**. W/Up accelerates,
+2. Select **Play Now** (or **Play Game** on the dashboard), choose Light, Medium, Heavy or Extreme traffic, then **Start driving**. W/Up accelerates,
    S/Down brakes, A/D or Left/Right steers. P/Escape or Pause pauses/resumes.
    Leaving the browser automatically pauses and clears held input.
-3. Cover distance and avoid moving traffic for 20 active seconds, or hit traffic
+3. Cover distance and avoid moving traffic for 60 active seconds, or hit traffic
    to end early. The game automatically submits the result and displays
    **Saved to your account. Score: …** only after server confirmation.
-4. Open **My results / Sign out**. Check the result, sign out, then sign in again:
+4. Open **My results**. Check the result, sign out, then sign in again:
    the same result must remain. Restarting Flask with the same database also
    preserves it. A second account should see only its own results.
 5. In **Account settings**, change your display name or verify a password change.
    The password change requires your current password and signs out every session
    for your account. Sign in again with the new password to see your saved results.
-6. Replay for a new run. Pause partway through and confirm the timer/score stop;
+6. While paused, choose Resume Driving, Restart Run or Exit to Dashboard. Restart and exit require confirmation and discard the pending score. Original and revised traffic settings are labeled separately in results. Replay for a new run. Pause partway through and confirm the timer/score stop;
    resume and finish within five minutes of starting.
 
 If saving fails, the game says **Not saved** and offers **Retry saving**. Retry
@@ -52,12 +52,19 @@ session expired, use the **Sign in** link (new tab), log into the original accou
 return, and retry. Keep the game tab open: unsaved results are in memory only.
 Starting another run requires confirmation before discarding an unsaved result.
 
+### Test Extreme with an Xbox One S
+
+Restart Flask after a rules change and reload the homepage in Chrome. Tap X to activate the paired controller, then A on Play Now. On Traffic, tap right twice from Medium to reach Extreme. Move down to Start Driving and press A. Compare a Heavy and Extreme run using the same environment. At 180 km/h, check how early you can spot an open lane or decide to brake. Press Menu and verify **Traffic: Extreme**, then confirm Restart Run. Finish or crash, check the save message, and open My Results to verify **Extreme traffic (revised presets)**. Drive Again keeps Extreme selected in the same game page.
+
 ## Persistence and security
 
 SQLite lives in `game-app/instance/highway.sqlite3`. Startup and optional
 `python -m flask --app highway init-db` create missing tables without dropping data.
 Startup adds the display-name and session-version columns to existing databases
-without changing accounts or scores. Existing users sign in again after the update.
+without changing existing account values. Review 4 upgrades the runs table in a
+transaction, preserving IDs, timestamps and scores. Older rows are labeled legacy
+and have no recorded traffic setting. Previously issued legacy tickets retain the
+20-second / 40 m/s completion rules. All new tickets use the 60-second challenge.
 
 Werkzeug hashes passwords with salted scrypt. Flask-Login protects gameplay and
 results; CSRF protects all writes, including logout. Ownership comes from the
@@ -77,9 +84,8 @@ All API routes require login. Obtain `csrf_token` and `user_id` from `GET /api/c
 send `X-CSRFToken` on writes with same-origin cookies. The frontend checks that a
 retry still belongs to the original signed-in account.
 
-- `POST /api/runs`: returns a server-issued `id`, `duration_seconds: 20`, and
-  `expires_at`. Empty requests reuse a pending ticket; the game's explicit
-  `{"restart":true}` starts fresh and abandons the owner's unfinished ticket.
+- `POST /api/runs`: returns a server-issued `id`, `duration_seconds: 60`, `mode`, `traffic`, `max_speed`, and `expires_at`. Empty requests reuse a pending ticket; the game's explicit
+  `{"restart":true,"mode":"timed60-v2","traffic":"medium"}` starts fresh and abandons the owner's unfinished ticket.
   Starting in a second tab therefore invalidates an unfinished run in the first.
 - `POST /api/runs/<id>/complete`: accepts exactly
   `{"score":75,"elapsed_seconds":5,"reason":"collision"}`.
@@ -87,9 +93,9 @@ retry still belongs to the original signed-in account.
 - `GET /api/runs/<id>`: the owner's run; nonexistent/other-owner IDs return 404.
 
 `elapsed_seconds` is finite active simulation time, greater than zero and at most
-20. `reason` is `collision` or `finished`; `finished` requires exactly 20 seconds.
-Score is an integer from zero through `floor(40 * elapsed_seconds)` (maximum speed
-40 m/s, one point per meter). Active time cannot exceed server wall time, allowing
+60. `reason` is `collision` or `finished`; `finished` requires exactly 60 seconds.
+Score is an integer from zero through `floor(50 * elapsed_seconds)` (maximum speed
+50 m/s, one point per meter). Active time cannot exceed server wall time, allowing
 0.25 seconds for timing precision. Collisions save immediately; pauses simply add
 wall time. Tickets expire after five wall-clock minutes, including pauses and save
 retries. Expired results are rejected explicitly; start another run after expiry.
@@ -101,7 +107,7 @@ score to confirm a successful prior save rather than claiming a second save.
 
 These checks are practical validation, not anti-cheat. The server does not simulate
 traffic and cannot prove a collision, actual input, distance, or pauses. A modified
-client can fabricate a plausible result after waiting long enough. The 40 m/s bound
+client can fabricate a plausible result after waiting long enough. The 50 m/s bound
 is deliberately conservative and does not model the acceleration curve.
 
 ## Tests and build
@@ -116,7 +122,7 @@ npm run build
 ```
 
 The 38 original backend test cases remain, with helpers/boundary expectations
-updated for the new submission contract (800 maximum rather than 2000). Additional
+updated for the timed challenge (3,000 maximum). Additional
 integration checks cover early collisions, paused runs, invalid timing/reasons,
 replay tickets, protected build routes, duplicate recovery, and account changes.
 Frontend tests cover gameplay, traffic spacing, save retries, and the input comparison. Backend tests use temporary databases;

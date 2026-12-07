@@ -1,5 +1,7 @@
 # Research roadmap
 
+For the December 6 scope and current implementation status, see the [Review 4 specification](/planning/review-4). The material below records the earlier plan.
+
 ## Review 1 historical checkpoint
 
 **IS218 Creative Project Review 1 was due November 12, 2026 at 2:30 PM Eastern.** The statuses below preserve the recorded checkpoint; pending items have not been independently rechecked in this documentation update.
@@ -72,3 +74,15 @@ Ask a classmate whether the main workflow, scope, technology choices and accepta
 | Pending | Awaiting real SPEC feedback | No feedback-driven revision yet | Not performed |
 
 The November 23 documentation revision reflects Professor Williams's checkpoint clarification and the owner's approved changes; it is not peer-testing evidence.
+
+## Review 4 follow-up
+
+Both local improvements await hardware verification under [issue #7](https://github.com/jasdeepn24/is218-highway-game/issues/7). The first step is the [Xbox on-screen keyboard](/planning/review-4#xbox-on-screen-keyboard). The second step is [Extreme traffic tuning](/planning/review-4#improved-extreme-traffic), starting with a recorded baseline. Each step has its own acceptance checks and evidence.
+
+## Future roadmap {#future-roadmap}
+
+- **Driving feedback and rewards.** Near misses, multipliers, speed boosts, and coins.
+- **Scenery and customization.** City scenery, additional cars, and garages.
+- **Endless Survival.** Evaluate renewable run tickets, score storage bounds, pause/session expiry and network recovery. Include a longer-than-five-minute check for vehicle bounds, pause and save/retry.
+
+These ideas are separate from the two-item Review 4 follow-up and need their own planning before implementation.

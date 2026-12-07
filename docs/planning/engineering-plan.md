@@ -1,6 +1,8 @@
 # Highway Game Lab — Agile and Engineering Plan
 **IS218 Creative Project | November 2026 · Approved plan**
 
+For the December 6 scope and current implementation status, see the [Review 4 specification](/planning/review-4). The material below records the earlier plan.
+
 Approved decisions and planned requirements are recorded here; implementation evidence lives in the [experiment record](/planning/experiments#stage-1-verification). Stories and milestones are maintained on their existing pages to avoid duplicate reports.
 
 ## 1. Project goal and scope

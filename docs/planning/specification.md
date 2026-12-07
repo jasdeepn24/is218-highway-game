@@ -1,5 +1,7 @@
 # Game specification
 
+For the December 6 scope and current implementation status, see the [Review 4 specification](/planning/review-4). The material below records the earlier plan.
+
 **Approved · November 2026.** The [engineering plan](/planning/engineering-plan) defines the goal, audience assumption, scope, stack, architecture, testing strategy and Definition of Done. This page owns the five user stories and acceptance criteria.
 
 ## Main workflow
