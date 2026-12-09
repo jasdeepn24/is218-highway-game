@@ -58,3 +58,7 @@ On touch-capable devices, the setup and pause menus offer **Hide touch controls*
 - On a local or staging build with a test account, drive with two thumbs in portrait and landscape. Steer while accelerating and while braking. Lift one finger at a time, release outside a button, and watch for stuck input or accidental scrolling, zoom, or text selection.
 - Pause and resume while holding a control, switch away from the browser and return, rotate mid-run, and confirm restart/exit. Verify that driving resumes only on a fresh touch. Finish a run and confirm that it appears once in My Results. Sign out and back in to verify that the result persists.
 - Recheck driving and menu actions with a physical Xbox controller, and run a short desktop keyboard/mouse check through start, drive, pause, and results. Record any issue with its device, orientation, and reproduction steps.
+
+### Physical-device report
+
+On December 9, 2026 (Eastern), Jasdeep Nagra reported that the updated game's mobile functionality looked good when he tried it on his physical iPhone. This is an overall report. The iPhone model, OS and browser versions, individual checks, and any testing on other devices were unconfirmed. Jasdeep then requested more space above the touch-controls toggle and a secondary button style.

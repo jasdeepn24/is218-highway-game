@@ -145,3 +145,91 @@ it('drives with RT, pauses on controller loss or blur, and requires explicit res
   doc.hidden = false; doc.dispatchEvent(new Event('visibilitychange')); tick();
   expect(el('panel').hidden).toBe(false);
 });
+
+it('clears held touch on pause, orientation, background, page exit, restart, and run end', async () => {
+  vi.resetModules();
+  const orientation = new EventTarget();
+  const win = Object.assign(new EventTarget(), { matchMedia: () => orientation });
+  vi.stubGlobal('window', win);
+  vi.stubGlobal('navigator', { maxTouchPoints: 2 });
+  const held = new Set();
+  const pedal = Object.assign(new EventTarget(), {
+    dataset: { drive: 'accelerate' },
+    classList: { add: value => held.add(value), remove: value => held.delete(value) },
+    setPointerCapture() {},
+    hasPointerCapture: () => false,
+  });
+  const elements = new Map();
+  const doc = Object.assign(new EventTarget(), {
+    hidden: false,
+    hasFocus: () => true,
+    getElementById(id) {
+      if (!elements.has(id)) elements.set(id, {
+        hidden: false, value: 'light', blur() {}, focus() {},
+        showModal() { this.open = true; }, close() { this.open = false; },
+        querySelectorAll: () => [pedal],
+      });
+      return elements.get(id);
+    },
+  });
+  vi.stubGlobal('document', doc);
+  let frame;
+  let now = performance.now();
+  const tick = () => frame(now += 20);
+  vi.stubGlobal('requestAnimationFrame', callback => { frame = callback; });
+  const api = await import('./api.js');
+  api.startRun.mockResolvedValue({ id: 'touch', traffic: 'light', duration: 60 });
+  api.saveRun.mockResolvedValue({ score: 0 });
+  await import('./main.js');
+  const el = doc.getElementById;
+  const down = () => pedal.dispatchEvent(Object.assign(new Event('pointerdown'), {
+    pointerId: 1, pointerType: 'touch',
+  }));
+  const toggle = () => el('toggle-touch').onclick();
+
+  expect(el('touch-driving').hidden).toBe(true);
+  toggle();
+  await el('action').onclick();
+  tick();
+  down();
+  expect(held.size).toBe(0);
+  el('pause').onclick();
+  toggle();
+  await el('action').onclick();
+  tick();
+  expect(el('touch-driving').hidden).toBe(false);
+  down();
+  for (let i = 0; i < 10; i++) tick();
+  expect(Number(el('speed').textContent)).toBeGreaterThan(0);
+
+  orientation.dispatchEvent(new Event('change'));
+  expect(held.size).toBe(0);
+  down();
+  el('pause').onclick();
+  expect(held.size).toBe(0);
+  await el('action').onclick();
+  tick();
+  expect(held.size).toBe(0);
+
+  down();
+  doc.hidden = true;
+  doc.dispatchEvent(new Event('visibilitychange'));
+  expect(held.size).toBe(0);
+  doc.hidden = false;
+  doc.dispatchEvent(new Event('visibilitychange'));
+  await el('action').onclick();
+  down();
+  win.dispatchEvent(new Event('pagehide'));
+  expect(held.size).toBe(0);
+  win.dispatchEvent(new Event('pageshow'));
+  await el('restart').onclick();
+  await el('confirm-action').onclick();
+  tick();
+  expect(held.size).toBe(0);
+
+  down();
+  for (let i = 0; i < 3100 && held.size; i++) tick();
+  expect(held.size).toBe(0);
+  expect(el('touch-driving').hidden).toBe(true);
+  expect(api.saveRun).toHaveBeenCalled();
+});

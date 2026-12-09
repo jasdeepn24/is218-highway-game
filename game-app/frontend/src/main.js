@@ -8,6 +8,7 @@ import { createGame, step, togglePause } from './game.js';
 import { navigateMenu } from './controller-menu.js';
 import { gamepadInput } from './gamepad.js';
 import { keyboard } from './input.js';
+import { combineTouch, touchInput } from './touch-input.js';
 import { createScene } from './scene.js';
 
 const $ = id => document.getElementById(id);
@@ -38,7 +39,42 @@ const back = pageBack();
 const keys = keyboard(() => { if (!dialog.open && !picker.open) pause(); });
 const pad = gamepadInput(controllerCommand, interruptRun, text => showText('pad-status', text),
   axes => pointer.sample(axes, menuRoot()));
-function clearInput() { keys.clear(); pad.clear(); pointer.reset(); }
+const touchCapable = navigator.maxTouchPoints > 0 || window.matchMedia?.('(any-pointer: coarse)').matches;
+let touchEnabled = true;
+const touch = touchCapable ? touchInput($('touch-driving'), canTouchDrive) : null;
+
+function canTouchDrive() {
+  return touchEnabled && game.status === 'running';
+}
+
+function clearInput() {
+  keys.clear();
+  pad.clear();
+  touch?.clear();
+  pointer.reset();
+}
+
+if (touch) {
+  const clearTouch = () => touch.clear();
+  window.matchMedia?.('(orientation: portrait)').addEventListener('change', clearTouch);
+  window.screen?.orientation?.addEventListener('change', clearTouch);
+  $('toggle-touch').onclick = () => {
+    touchEnabled = !touchEnabled;
+    clearTouch();
+    updateTouchUI();
+  };
+  updateTouchUI();
+}
+
+function updateTouchUI() {
+  if (!touch) return;
+  const showControls = canTouchDrive();
+  $('touch-driving').hidden = !showControls;
+  $('driving-help').hidden = showControls;
+  $('touch-help').hidden = game.status !== 'ready' || !touchEnabled;
+  $('toggle-touch').hidden = !['ready', 'paused', 'over'].includes(game.status);
+  showText('toggle-touch', touchEnabled ? 'Hide touch controls' : 'Show touch controls');
+}
 
 function menuRoot() {
   if (busy || impactRemaining > 0 || game.status === 'running') return null;
@@ -79,6 +115,7 @@ function interruptRun() {
 function pause() {
   if (busy || !['running', 'paused'].includes(game.status)) return;
   togglePause(game);
+  updateTouchUI();
   rememberPose();
   clearInput();
   accumulator = 0;
@@ -128,6 +165,7 @@ async function begin(traffic) {
     rememberPose();
     impactRemaining = 0;
     game.status = interrupted || !focused || document.hidden ? 'paused' : 'running';
+    updateTouchUI();
     saveAttempted = false;
     saved = false;
     result = undefined;
@@ -234,11 +272,14 @@ try {
       accumulator += elapsed;
       while (accumulator >= TICK && game.status === 'running') {
         rememberPose();
-        step(game, pad.combine(keys.read()), TICK);
+        const driving = pad.combine(keys.read());
+        step(game, touch ? combineTouch(driving, touch.read()) : driving, TICK);
         accumulator -= TICK;
       }
     }
     if (game.status === 'over' && !saveAttempted) {
+      touch?.clear();
+      updateTouchUI();
       if (game.reason === 'collision') impactRemaining = IMPACT_SECONDS;
       saveAttempted = true;
       result = { score: game.score, elapsed_seconds: game.elapsed, reason: game.reason };
