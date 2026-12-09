@@ -1,17 +1,25 @@
 <!doctype html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Highway Racing / 60-Second Challenge</title></head>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Highway Racing / 60-Second Challenge</title></head>
 <body><canvas id="scene" aria-label="Three-lane highway driving game"></canvas>
 <header><div class="brand"><strong>HIGHWAY RACING</strong><small>60-SECOND CHALLENGE</small></div><div class="stats"><span>TIME (SEC) <b id="time">60.0</b></span><span>SCORE <b id="score">0</b></span><span>KM/H <b id="speed">0</b></span></div><button id="pause" disabled>Pause</button></header>
 <section id="panel" aria-live="polite"><h1 id="title">Find your lane.</h1><p id="message">Drive for 60 seconds. Avoid traffic and cover as much distance as you can.</p><p id="traffic-choice"><label for="traffic">Traffic </label><select id="traffic"><option value="light">Light</option><option value="medium" selected>Medium</option><option value="heavy">Heavy</option><option value="extreme">Extreme</option></select></p>
 <div id="appearance">
 <label>Environment<select id="environment"><option value="daytime">Daytime</option><option value="sunset">Sunset</option></select></label>
 <label>Car Color<select id="paint"><option value="orange">Orange</option><option value="red">Red</option><option value="blue">Blue</option><option value="white">White</option></select></label>
-</div><button id="action">Start driving</button><span id="pause-actions" hidden>
+</div><p id="touch-help" hidden>Hold Accelerate or Brake while steering.</p>
+<button id="action">Start driving</button><span id="pause-actions" hidden>
 <button id="restart">Restart Run</button> <button id="exit">Exit to Dashboard</button>
-</span><p id="save-status" role="status"></p><button id="retry" hidden>Retry saving</button><p id="dashboard-nav"><a href="/dashboard#recent-heading">My Results</a> · <a href="/dashboard">Dashboard</a></p><p id="signin-nav" hidden><a href="/login" target="_blank" rel="noopener">Sign in</a></p></section>
+</span><button id="toggle-touch" type="button" hidden>Hide touch controls</button>
+<p id="save-status" role="status"></p><button id="retry" hidden>Retry saving</button><p id="dashboard-nav"><a href="/dashboard#recent-heading">My Results</a> · <a href="/dashboard">Dashboard</a></p><p id="signin-nav" hidden><a href="/login" target="_blank" rel="noopener">Sign in</a></p></section>
 <dialog id="setting-picker" aria-labelledby="setting-name"><h2 id="setting-name"></h2>
 <div id="setting-options"></div><form method="dialog"><button>Cancel</button></form></dialog>
 <dialog id="confirm-run" aria-labelledby="confirm-message"><h2 id="confirm-message"></h2>
 <button id="cancel-run" autofocus>Cancel</button> <button id="confirm-action">Confirm</button></dialog>
-<footer><small id="pad-status" role="status">Press a controller button to activate</small><p><span><kbd>W / ↑</kbd> Accelerate</span> <span><kbd>S / ↓</kbd> Brake</span> <span><kbd>A D / ← →</kbd> Steer</span> <span><kbd>P / Esc</kbd> Pause</span></p><small>Xbox: Left stick steer · RT accelerate · LT brake · Menu pause<br>Left stick point · Right stick scroll · D-pad move · A choose · B back</small></footer>
+<div id="touch-driving" role="group" aria-label="Touch driving controls" hidden>
+<div><button type="button" data-drive="left" tabindex="-1">Left</button>
+<button type="button" data-drive="right" tabindex="-1">Right</button></div>
+<div><button type="button" data-drive="brake" tabindex="-1">Brake</button>
+<button type="button" data-drive="accelerate" tabindex="-1">Accelerate</button></div>
+</div>
+<footer id="driving-help"><small id="pad-status" role="status">Press a controller button to activate</small><p><span><kbd>W / ↑</kbd> Accelerate</span> <span><kbd>S / ↓</kbd> Brake</span> <span><kbd>A D / ← →</kbd> Steer</span> <span><kbd>P / Esc</kbd> Pause</span></p><small>Xbox: Left stick steer · RT accelerate · LT brake · Menu pause<br>Left stick point · Right stick scroll · D-pad move · A choose · B back</small></footer>
 <script type="module" src="/src/main.js"></script></body></html>
