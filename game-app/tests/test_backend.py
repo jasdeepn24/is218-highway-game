@@ -334,7 +334,9 @@ def test_dashboard_orders_results_and_counts_all_completed_runs(app, player):
     assert recent.index('<strong>489</strong>') < recent.index('<strong>498</strong>')
     assert '<strong>499</strong>' not in recent and '<strong>499</strong>' in earlier
     assert 'result-01' not in dashboard
-    assert 'datetime="1970-01-01T00:00:11Z"' in recent
+    assert '<time datetime="1970-01-01T00:00:11Z">1970-01-01 <span>00:00 UTC</span></time>' in recent
+    assert '<time datetime="1970-01-01T00:00:01Z">1970-01-01 <span>00:00 UTC</span></time>' in earlier
+    assert '<script type="module" src="/static/results-time.js"></script>' in dashboard
     assert pending not in dashboard
 
 
