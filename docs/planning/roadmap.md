@@ -79,6 +79,17 @@ The November 23 documentation revision reflects Professor Williams's checkpoint 
 
 Both local improvements await hardware verification under [issue #7](https://github.com/jasdeepn24/is218-highway-game/issues/7). The first step is the [Xbox on-screen keyboard](/planning/review-4#xbox-on-screen-keyboard). The second step is [Extreme traffic tuning](/planning/review-4#improved-extreme-traffic), starting with a recorded baseline. Each step has its own acceptance checks and evidence.
 
+## Post-Review 4 mobile gameplay
+
+[Issue #9](https://github.com/jasdeepn24/is218-highway-game/issues/9) tracks touchscreen driving for the deployed 60-Second Challenge. The [mobile controls specification](/planning/mobile-touch-controls) compares steering options and specifies four hold-to-drive buttons with multitouch in portrait and landscape.
+
+| Step | Completion evidence |
+| --- | --- |
+| Review the design and acceptance criteria | Specification and roadmap approved on December 8, 2026 (Eastern) |
+| Implement and run regression checks | Passing touch input, gameplay, and existing account and save checks |
+| Play on a physical phone | Device and browser details, both orientations, interruption checks, and a result in My Results |
+| Review and release | Reviewed changes and a hosted smoke test after an authorized deployment |
+
 ## Future roadmap {#future-roadmap}
 
 - **Driving feedback and rewards.** Near misses, multipliers, speed boosts, and coins.
